@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT UNIQUE NOT NULL,
   phone TEXT,
   role TEXT NOT NULL CHECK (role IN ('Administrator', 'Cashier', 'Staff')),
+  avatar_url TEXT,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -36,8 +37,12 @@ CREATE TABLE IF NOT EXISTS products (
   cost_price NUMERIC(12, 2) NOT NULL DEFAULT 0 CHECK (cost_price >= 0),
   avg_daily_demand NUMERIC(10, 2) NOT NULL DEFAULT 0,
   supplier_id BIGINT REFERENCES suppliers(id) ON DELETE SET NULL,
+  image_url TEXT,
   status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive'))
 );
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS image_url TEXT;
 
 -- 4. INVENTORY
 CREATE TABLE IF NOT EXISTS inventory (

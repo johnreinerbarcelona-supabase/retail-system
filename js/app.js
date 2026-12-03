@@ -10,6 +10,9 @@ const State = {
   cart: [],
   paymentMethod: 'Cash',
   profileTab: 'staff',
+  tempProductImage: '',
+  tempStaffAvatar: '',
+  tempProfileAvatar: '',
   getUser() {
     const users = DB.get('users');
     return users.find(u => u.id === this.currentUserId) || null;
@@ -90,6 +93,63 @@ function toast(msg, type = 'success', duration = 3200) {
 function openModal(id) { document.getElementById(id)?.classList.remove('d-none'); }
 function closeModal(id) { document.getElementById(id)?.classList.add('d-none'); }
 function toggleSidebar() { document.getElementById('sidebar')?.classList.toggle('open'); }
+
+function renderUserAvatarContent(user) {
+  if (user?.avatar_url) {
+    return `<img src="${esc(user.avatar_url)}" alt="${esc(user.full_name)}" />`;
+  }
+  return esc((user?.full_name || 'U').charAt(0).toUpperCase());
+}
+
+function handleImageUpload(event, target) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 240;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+      setUploadedImagePreview(target, dataUrl);
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function setUploadedImagePreview(target, dataUrl) {
+  const map = {
+    product: { stateKey: 'tempProductImage', previewId: 'prod-image-preview', inputId: 'prod-image-file' },
+    staff: { stateKey: 'tempStaffAvatar', previewId: 'staff-avatar-preview', inputId: 'staff-avatar-file' },
+    profile: { stateKey: 'tempProfileAvatar', previewId: 'edit-profile-avatar-preview', inputId: 'edit-profile-avatar-file' }
+  };
+  const cfg = map[target];
+  if (!cfg) return;
+  State[cfg.stateKey] = dataUrl || '';
+  const prev = document.getElementById(cfg.previewId);
+  if (prev) {
+    if (dataUrl) {
+      prev.src = dataUrl;
+      prev.classList.remove('d-none');
+    } else {
+      prev.removeAttribute('src');
+      prev.classList.add('d-none');
+    }
+  }
+  if (!dataUrl) {
+    const inp = document.getElementById(cfg.inputId);
+    if (inp) inp.value = '';
+  }
+}
+
+function clearUploadedImage(target) {
+  setUploadedImagePreview(target, '');
+}
 
 function logAudit(action, entityType, entityId, details) {
   const user = State.getUser();
@@ -191,10 +251,6 @@ function showApp() {
   if (!user) return showLogin();
   document.getElementById('login-screen').classList.add('d-none');
   document.getElementById('app-screen').classList.remove('d-none');
-  const dbPill = document.querySelector('.db-mode-pill');
-  if (dbPill) {
-    dbPill.textContent = SUPABASE_CONFIG.useSupabase ? 'Supabase Live DB' : 'Mock DB (Supabase-Ready)';
-  }
   applyRoleTheme(user.role);
   buildSidebar();
   updateBadges();
@@ -205,11 +261,11 @@ function showApp() {
 function buildSidebar() {
   const user = State.getUser();
   if (!user) return;
-  const initial = user.full_name.charAt(0).toUpperCase();
+  const avatarHtml = renderUserAvatarContent(user);
   document.getElementById('sidebar-user-name').textContent = user.full_name;
   document.getElementById('sidebar-user-role').textContent = user.role;
-  document.getElementById('sidebar-avatar').textContent = initial;
-  document.getElementById('topbar-avatar-text').textContent = initial;
+  document.getElementById('sidebar-avatar').innerHTML = avatarHtml;
+  document.getElementById('topbar-avatar-text').innerHTML = avatarHtml;
   document.getElementById('topbar-user-name').textContent = user.full_name.split(' ')[0];
 
   const pendingCount = DB.get('approval_requests').filter(r => r.status === 'pending').length;
@@ -470,6 +526,7 @@ function filterPOSProducts() {
       const inv = inventory.find(i => i.product_id === p.id);
       const stock = inv ? inv.quantity_in_stock : 0;
       return `<div class="pos-item-card ${stock <= 0 ? 'out' : ''}" onclick="${stock > 0 ? `addToCart(${p.id})` : ''}">
+        ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.product_name)}" class="pos-prod-img" />` : ''}
         <div class="pos-cat-tag">${esc(p.category)}</div>
         <div class="pos-item-name">${esc(p.product_name)}</div>
         <div class="pos-item-foot">
@@ -959,6 +1016,7 @@ function applyApprovedRequest(req) {
         cost_price: Number(p.cost_price),
         avg_daily_demand: Number(p.avg_daily_demand),
         supplier_id: Number(p.supplier_id),
+        image_url: p.image_url || '',
         status: 'active'
       });
       const sup = DB.get('suppliers').find(s => s.id === Number(p.supplier_id));
@@ -1214,7 +1272,12 @@ function renderProductsTable() {
     const isAct = p.status === 'active';
     return `<tr>
       <td><code>${esc(p.barcode)}</code></td>
-      <td><strong>${esc(p.product_name)}</strong></td>
+      <td>
+        <div class="prod-cell">
+          ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.product_name)}" class="table-thumb" />` : ''}
+          <strong>${esc(p.product_name)}</strong>
+        </div>
+      </td>
       <td>${esc(p.category)}</td>
       <td>${money(p.unit_price)}</td>
       <td>${p.avg_daily_demand}/day</td>
@@ -1248,6 +1311,7 @@ function openAddProduct() {
   document.getElementById('prod-init-stock').value = '50';
   document.getElementById('prod-safety').value = '10';
   document.getElementById('prod-initial-stock-row').classList.remove('d-none');
+  setUploadedImagePreview('product', '');
   populateSupplierDropdown('prod-supplier');
   openModal('modal-product');
 }
@@ -1264,6 +1328,7 @@ function editProduct(id) {
   document.getElementById('prod-cost').value = p.cost_price;
   document.getElementById('prod-demand').value = p.avg_daily_demand;
   document.getElementById('prod-initial-stock-row').classList.add('d-none');
+  setUploadedImagePreview('product', p.image_url || '');
   populateSupplierDropdown('prod-supplier', p.supplier_id);
   openModal('modal-product');
 }
@@ -1277,7 +1342,8 @@ function saveProduct() {
     unit_price: Number(document.getElementById('prod-price').value),
     cost_price: Number(document.getElementById('prod-cost').value || 0),
     avg_daily_demand: Number(document.getElementById('prod-demand').value || 0),
-    supplier_id: Number(document.getElementById('prod-supplier').value)
+    supplier_id: Number(document.getElementById('prod-supplier').value),
+    image_url: State.tempProductImage || ''
   };
   if (!payload.barcode || !payload.product_name || payload.unit_price <= 0) {
     toast('Barcode, product name, and valid price are required.', 'error');
@@ -1499,7 +1565,12 @@ function renderStaffTable() {
     const isAct = u.status === 'active';
     const isSelf = u.id === State.currentUserId;
     return `<tr>
-      <td><strong>${esc(u.full_name)}</strong></td>
+      <td>
+        <div class="prod-cell">
+          ${u.avatar_url ? `<img src="${esc(u.avatar_url)}" alt="${esc(u.full_name)}" class="table-avatar" />` : `<span class="table-avatar-init">${esc(u.full_name.charAt(0).toUpperCase())}</span>`}
+          <strong>${esc(u.full_name)}</strong>
+        </div>
+      </td>
       <td><code>${esc(u.username)}</code></td>
       <td><span class="badge badge-info">${esc(u.role)}</span></td>
       <td>${esc(u.email)}</td>
@@ -1520,6 +1591,7 @@ function openAddStaff() {
   document.getElementById('modal-staff-title').textContent = 'Add Staff Member';
   ['staff-id', 'staff-fullname', 'staff-username', 'staff-password', 'staff-email', 'staff-phone'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('staff-role').value = 'Cashier';
+  setUploadedImagePreview('staff', '');
   openModal('modal-staff');
 }
 
@@ -1534,6 +1606,7 @@ function editStaff(id) {
   document.getElementById('staff-password').value = '';
   document.getElementById('staff-email').value = u.email;
   document.getElementById('staff-phone').value = u.phone || '';
+  setUploadedImagePreview('staff', u.avatar_url || '');
   openModal('modal-staff');
 }
 
@@ -1546,25 +1619,27 @@ function saveStaff() {
   const password = document.getElementById('staff-password').value;
   const email = document.getElementById('staff-email').value.trim();
   const phone = document.getElementById('staff-phone').value.trim();
+  const avatar_url = State.tempStaffAvatar || '';
 
   if (!full_name || !username || !email) { toast('Name, username, and email are required.', 'error'); return; }
   const users = DB.get('users');
   if (id) {
     const idx = users.findIndex(u => u.id === Number(id));
     if (idx !== -1) {
-      users[idx] = { ...users[idx], full_name, role, username, email, phone };
+      users[idx] = { ...users[idx], full_name, role, username, email, phone, avatar_url };
       if (password) users[idx].password_hash = password;
     }
     toast('Staff updated.');
   } else {
     if (!password) { toast('Password is required for new staff.', 'error'); return; }
-    users.push({ id: DB.nextId('users'), username, password_hash: password, full_name, email, phone, role, status: 'active', created_at: new Date().toISOString() });
+    users.push({ id: DB.nextId('users'), username, password_hash: password, full_name, email, phone, role, avatar_url, status: 'active', created_at: new Date().toISOString() });
     toast('Staff added.');
   }
   DB.set('users', users);
   closeModal('modal-staff');
+  buildSidebar();
   renderStaffTable();
-  if (State.currentPage === 'profile') renderProfileHub();
+  if (State.currentPage === 'profile') loadProfile();
 }
 
 function toggleStaffStatus(id, nextStatus) {
@@ -1701,7 +1776,7 @@ function exportSalesCSV() {
 function loadProfile() {
   const u = State.getUser();
   if (!u) return;
-  document.getElementById('profile-avatar-text').textContent = u.full_name.charAt(0).toUpperCase();
+  document.getElementById('profile-avatar-text').innerHTML = renderUserAvatarContent(u);
   document.getElementById('profile-name').textContent = u.full_name;
   document.getElementById('profile-email').textContent = u.email;
   document.getElementById('profile-role').textContent = u.role;
@@ -1709,6 +1784,7 @@ function loadProfile() {
   document.getElementById('profile-since').textContent = formatDateShort(u.created_at);
   document.getElementById('profile-phone').textContent = u.phone || '—';
 
+  setUploadedImagePreview('profile', u.avatar_url || '');
   document.getElementById('edit-full-name').value = u.full_name;
   document.getElementById('edit-email').value = u.email;
   document.getElementById('edit-phone').value = u.phone || '';
@@ -1730,6 +1806,7 @@ function saveProfile() {
   const phone = document.getElementById('edit-phone').value.trim();
   const np = document.getElementById('edit-new-password').value;
   const cp = document.getElementById('edit-confirm-password').value;
+  const avatar_url = State.tempProfileAvatar || '';
 
   if (!full_name || !email) { toast('Full name and email are required.', 'error'); return; }
   if (np && np !== cp) { toast('New passwords do not match.', 'error'); return; }
@@ -1737,7 +1814,7 @@ function saveProfile() {
   const users = DB.get('users');
   const idx = users.findIndex(u => u.id === State.currentUserId);
   if (idx !== -1) {
-    users[idx] = { ...users[idx], full_name, email, phone };
+    users[idx] = { ...users[idx], full_name, email, phone, avatar_url };
     if (np) users[idx].password_hash = np;
     DB.set('users', users);
   }
@@ -1770,7 +1847,12 @@ function renderProfileHub() {
     thead.innerHTML = '<tr><th>Full Name</th><th>Username</th><th>Role</th><th>Status</th><th>Actions</th></tr>';
     const rows = DB.get('users').filter(u => !q || u.full_name.toLowerCase().includes(q) || u.username.toLowerCase().includes(q));
     tbody.innerHTML = rows.map(u => `<tr>
-      <td><strong>${esc(u.full_name)}</strong></td>
+      <td>
+        <div class="prod-cell">
+          ${u.avatar_url ? `<img src="${esc(u.avatar_url)}" alt="${esc(u.full_name)}" class="table-avatar" />` : `<span class="table-avatar-init">${esc(u.full_name.charAt(0).toUpperCase())}</span>`}
+          <strong>${esc(u.full_name)}</strong>
+        </div>
+      </td>
       <td><code>${esc(u.username)}</code></td>
       <td><span class="badge badge-info">${esc(u.role)}</span></td>
       <td><span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-gray'}">${esc(u.status)}</span></td>
@@ -1778,7 +1860,8 @@ function renderProfileHub() {
         <button class="btn btn-sm btn-outline" onclick="editStaff(${u.id})">Edit</button>
         ${u.id !== State.currentUserId ? (u.status === 'active'
           ? `<button class="btn btn-sm btn-warning" onclick="toggleStaffStatus(${u.id}, 'inactive')">Deactivate</button>`
-          : `<button class="btn btn-sm btn-success" onclick="toggleStaffStatus(${u.id}, 'active')">Restore</button>`) : ''}
+          : `<button class="btn btn-sm btn-success" onclick="toggleStaffStatus(${u.id}, 'active')">Restore</button>`) +
+          ` <button class="btn btn-sm btn-danger" onclick="permanentDeleteStaff(${u.id})">Delete</button>` : ''}
       </td>
     </tr>`).join('');
   } else if (State.profileTab === 'products') {
@@ -1786,7 +1869,12 @@ function renderProfileHub() {
     thead.innerHTML = '<tr><th>Product</th><th>Category</th><th>Price</th><th>Status</th><th>Actions</th></tr>';
     const rows = DB.get('products').filter(p => !q || p.product_name.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q));
     tbody.innerHTML = rows.map(p => `<tr>
-      <td><strong>${esc(p.product_name)}</strong></td>
+      <td>
+        <div class="prod-cell">
+          ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.product_name)}" class="table-thumb" />` : ''}
+          <strong>${esc(p.product_name)}</strong>
+        </div>
+      </td>
       <td>${esc(p.category)}</td>
       <td>${money(p.unit_price)}</td>
       <td><span class="badge ${p.status === 'active' ? 'badge-success' : 'badge-gray'}">${esc(p.status)}</span></td>
@@ -1795,6 +1883,7 @@ function renderProfileHub() {
         ${p.status === 'active'
           ? `<button class="btn btn-sm btn-warning" onclick="toggleProductStatus(${p.id}, 'inactive')">Archive</button>`
           : `<button class="btn btn-sm btn-success" onclick="toggleProductStatus(${p.id}, 'active')">Restore</button>`}
+        <button class="btn btn-sm btn-danger" onclick="permanentDeleteProduct(${p.id})">Delete</button>
       </td>
     </tr>`).join('');
   } else {
@@ -1811,6 +1900,7 @@ function renderProfileHub() {
         ${s.status === 'active'
           ? `<button class="btn btn-sm btn-warning" onclick="toggleSupplierStatus(${s.id}, 'inactive')">Archive</button>`
           : `<button class="btn btn-sm btn-success" onclick="toggleSupplierStatus(${s.id}, 'active')">Restore</button>`}
+        <button class="btn btn-sm btn-danger" onclick="permanentDeleteSupplier(${s.id})">Delete</button>
       </td>
     </tr>`).join('');
   }

@@ -6,9 +6,9 @@
  */
 
 const SUPABASE_CONFIG = {
-  url: 'https://ejcjnsgszltdedazrlan.supabase.co/rest/v1/', // e.g. 'https://your-project.supabase.co'
-  anonKey: 'sb_publishable_rL9iNeNaY-EUo3TK7E6RjQ_kInSikwx', // e.g. 'eyJhbGciOi...'
-  useSupabase: false
+  url: 'https://ejcjnsgszltdedazrlan.supabase.co',
+  anonKey: 'sb_publishable_rL9iNeNaY-EUo3TK7E6RjQ_kInSikwx',
+  useSupabase: true
 };
 
 const DB_PREFIX = 'retailpro_v2_';
@@ -23,6 +23,7 @@ const SEED_DATA = {
       email: 'admin@retailpro.ph',
       phone: '0917-555-0101',
       role: 'Administrator',
+      avatar_url: 'assets/team/member-1.jpg',
       status: 'active',
       created_at: '2026-08-17T08:00:00Z'
     },
@@ -45,6 +46,7 @@ const SEED_DATA = {
       email: 'staff@retailpro.ph',
       phone: '0917-555-0103',
       role: 'Staff',
+      avatar_url: 'assets/team/member-2.jpg',
       status: 'active',
       created_at: '2026-08-19T08:00:00Z'
     }
@@ -232,8 +234,9 @@ const DB = {
     }
   },
   set(table, rows) {
+    const prevRows = this.get(table);
     localStorage.setItem(DB_PREFIX + table, JSON.stringify(rows));
-    this.pushToSupabase(table, rows);
+    this.pushToSupabase(table, rows, prevRows);
   },
   getClient() {
     if (!SUPABASE_CONFIG.useSupabase || !SUPABASE_CONFIG.url || !SUPABASE_CONFIG.anonKey) return null;
@@ -260,15 +263,22 @@ const DB = {
       return false;
     }
   },
-  async pushToSupabase(table, rows) {
+  async pushToSupabase(table, rows, prevRows = []) {
     const client = this.getClient();
     if (!client) return;
     try {
+      const nextIds = new Set(rows.map(r => r.id));
+      const deletedIds = prevRows.filter(r => !nextIds.has(r.id)).map(r => r.id);
+      if (deletedIds.length) {
+        const { error: delErr } = await client.from(table).delete().in('id', deletedIds);
+        if (delErr) console.warn(`Supabase delete warning (${table}):`, delErr);
+      }
       if (rows.length) {
-        await client.from(table).upsert(rows, { onConflict: 'id' });
+        const { error: upErr } = await client.from(table).upsert(rows, { onConflict: 'id' });
+        if (upErr) console.warn(`Supabase upsert warning (${table}):`, upErr);
       }
     } catch (err) {
-      console.warn(`Supabase upsert warning (${table}):`, err);
+      console.warn(`Supabase sync warning (${table}):`, err);
     }
   },
   nextId(table) {
