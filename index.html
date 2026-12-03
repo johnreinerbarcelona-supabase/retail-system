@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RetailPro — Sales &amp; Inventory Management System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- ==================== LOGIN SCREEN ==================== -->
+  <div id="login-screen" class="login-screen">
+    <div class="login-left">
+      <div class="login-brand">
+        <div class="brand-logo-svg">
+          <svg viewBox="0 0 56 56" width="52" height="52" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="RetailPro Logo">
+            <defs>
+              <linearGradient id="rpLogoGrad" x1="0" y1="0" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#3B82F6"/>
+                <stop offset="100%" stop-color="#10B981"/>
+              </linearGradient>
+            </defs>
+            <rect width="56" height="56" rx="14" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.32)" stroke-width="1.5"/>
+            <path d="M28 11L43 19.5V36.5L28 45L13 36.5V19.5L28 11Z" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" fill="rgba(255,255,255,0.06)"/>
+            <path d="M13 19.5L28 28L43 19.5" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M28 28V45" stroke="#FFFFFF" stroke-width="2"/>
+            <path d="M18 33L23 29.5L28 32L37 24" stroke="url(#rpLogoGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="37" cy="24" r="2.5" fill="#F59E0B"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-name">RetailPro</div>
+          <div class="brand-sub">Sales, Inventory &amp; ROP Forecasting</div>
+        </div>
+      </div>
+
+      <h1 class="login-headline">Smart Retail Operations with Reorder Point Forecasting</h1>
+      <p class="login-desc">
+        Centralized POS, real-time stock tracking, supplier lead-time management, and role-governed Admin approvals — built database-ready for Supabase &amp; Vercel.
+      </p>
+
+      <div class="login-features">
+        <div class="login-feat-item">
+          <span class="feat-icon">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </span>
+          <div>
+            <strong>Role-Specific Workspaces</strong>
+            <span>Separate tailored UIs for Administrator, Cashier, and Staff</span>
+          </div>
+        </div>
+        <div class="login-feat-item">
+          <span class="feat-icon">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          </span>
+          <div>
+            <strong>Admin Approval Governance</strong>
+            <span>Staff catalog &amp; stock changes route to Pending Approvals</span>
+          </div>
+        </div>
+        <div class="login-feat-item">
+          <span class="feat-icon">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </span>
+          <div>
+            <strong>ROP Forecasting Engine</strong>
+            <span>Automatic alerts via ROP = (d x L) + SS</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="login-right">
+      <div class="login-card">
+        <h2>Sign in to RetailPro</h2>
+        <p class="login-subtitle">Enter your credentials to load your role workspace</p>
+
+        <form id="login-form" onsubmit="handleLogin(event)">
+          <div class="form-group">
+            <label class="form-label" for="login-username">Username</label>
+            <input type="text" id="login-username" class="form-control" placeholder="Enter username" required autocomplete="username" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="login-password">Password</label>
+            <input type="password" id="login-password" class="form-control" placeholder="Enter password" required autocomplete="current-password" />
+          </div>
+          <div id="login-error" class="login-error d-none"></div>
+          <button type="submit" class="btn btn-primary btn-block btn-lg">Sign In</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP SCREEN ==================== -->
+  <div id="app-screen" class="app-screen d-none">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-brand">
+          <svg viewBox="0 0 56 56" width="36" height="36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="56" height="56" rx="14" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>
+            <path d="M28 11L43 19.5V36.5L28 45L13 36.5V19.5L28 11Z" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" fill="rgba(255,255,255,0.05)"/>
+            <path d="M13 19.5L28 28L43 19.5" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M28 28V45" stroke="#FFFFFF" stroke-width="2"/>
+            <path d="M18 33L23 29.5L28 32L37 24" stroke="#34D399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="37" cy="24" r="2.5" fill="#F59E0B"/>
+          </svg>
+          <div>
+            <div class="sidebar-title">RetailPro</div>
+            <div class="sidebar-sub" id="sidebar-workspace-label">Workspace</div>
+          </div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav"></nav>
+
+      <div class="sidebar-footer">
+        <div class="sidebar-user">
+          <div class="user-avatar" id="sidebar-avatar">A</div>
+          <div class="user-meta">
+            <div class="user-name" id="sidebar-user-name">User</div>
+            <div class="user-role" id="sidebar-user-role">Role</div>
+          </div>
+        </div>
+        <button class="btn-logout" onclick="Auth.logout()" title="Sign Out">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="main-wrapper">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" onclick="toggleSidebar()" aria-label="Toggle Menu">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <h1 class="topbar-title" id="topbar-title">Dashboard</h1>
+          <span class="role-badge-topbar" id="topbar-role-badge">Administrator</span>
+        </div>
+        <div class="topbar-right">
+          <span class="db-mode-pill" title="Database Adapter Mode">Mock DB (Supabase-Ready)</span>
+          <button class="topbar-icon-btn d-none" id="topbar-pending-btn" onclick="showPage('pending')" title="Pending Approvals">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span class="topbar-badge d-none" id="topbar-pending-count">0</span>
+          </button>
+          <button class="topbar-icon-btn" id="topbar-alert-btn" onclick="showPage('inventory')" title="ROP Stock Alerts">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="topbar-badge d-none" id="topbar-alert-count">0</span>
+          </button>
+          <button class="topbar-user-btn" onclick="showPage('profile')">
+            <div class="user-avatar sm" id="topbar-avatar-text">A</div>
+            <span id="topbar-user-name">Admin</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="main-content">
+
+        <!-- ############ ADMIN DASHBOARD PAGE ############ -->
+        <div class="page" id="page-dashboard">
+          <div class="role-banner admin-banner">
+            <div>
+              <div class="banner-eyebrow">EXECUTIVE OWNER COMMAND CENTER</div>
+              <div class="banner-title">Store Performance &amp; Governance Overview</div>
+              <div class="banner-sub">Full administrative control over sales analytics, ROP thresholds, staff accounts, and pending approvals.</div>
+            </div>
+            <div class="banner-actions">
+              <button class="btn btn-sm btn-warning" onclick="showPage('pending')">Review Approvals</button>
+              <button class="btn btn-sm btn-outline-light" onclick="showPage('profile')">Owner Profile Hub</button>
+              <button class="btn btn-sm btn-outline-light" onclick="openAddProduct()">+ New Product</button>
+            </div>
+          </div>
+          <div class="stats-grid" id="dashboard-stats"></div>
+
+          <div class="dashboard-grid">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">7-Day Sales Revenue</div>
+                <button class="btn btn-sm btn-outline" onclick="showPage('reports')">Full Reports</button>
+              </div>
+              <div class="card-body">
+                <div id="dashboard-sales-chart" class="chart-box"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Pending Staff Approvals</div>
+                <button class="btn btn-sm btn-primary" onclick="showPage('pending')">Review Queue</button>
+              </div>
+              <div class="card-body" id="dashboard-pending-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Reorder Point (ROP) Alerts</div>
+                <button class="btn btn-sm btn-outline" onclick="showPage('inventory')">Manage Stock</button>
+              </div>
+              <div class="card-body" id="dashboard-rop-alerts"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">Recent Transactions</div>
+                <button class="btn btn-sm btn-outline" onclick="showPage('pos')">Open POS</button>
+              </div>
+              <div class="card-body">
+                <div class="table-wrap">
+                  <table class="table">
+                    <thead><tr><th>Receipt</th><th>Cashier</th><th>Method</th><th>Total</th><th>Date</th></tr></thead>
+                    <tbody id="dashboard-recent-sales"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div class="card card-full">
+              <div class="card-header"><div class="card-title">ROP Forecasting Formula Reference</div></div>
+              <div class="card-body rop-ref-bar">
+                <div class="rop-formula-box">ROP = (d &times; L) + SS</div>
+                <div class="rop-vars">
+                  <span><strong>d</strong> = Average Daily Demand (units/day)</span>
+                  <span><strong>L</strong> = Supplier Lead Time (days)</span>
+                  <span><strong>SS</strong> = Safety Stock (buffer units)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ############ POS PAGE (Cashier Workspace & Admin POS) ############ -->
+        <div class="page page-hidden" id="page-pos">
+          <!-- Cashier Shift Summary Banner (shown prominently for Cashier) -->
+          <div id="cashier-shift-banner" class="role-banner cashier-banner d-none">
+            <div>
+              <div class="banner-eyebrow">POINT OF SALE TERMINAL</div>
+              <div class="banner-title">Cashier Checkout Workspace</div>
+              <div class="banner-sub" id="cashier-shift-info">Ready for transactions</div>
+            </div>
+            <div class="banner-metrics" id="cashier-shift-metrics"></div>
+          </div>
+
+          <!-- Dedicated Barcode Scanner Bar -->
+          <div class="scanner-bar" id="pos-scanner-bar">
+            <div class="scanner-status">
+              <span class="scanner-dot"></span>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="11" y1="8" x2="11" y2="16"/><line x1="14" y1="8" x2="14" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg>
+              <span>Barcode Scanner Ready</span>
+            </div>
+            <div class="scanner-input-group">
+              <input type="text" id="pos-barcode-input" class="form-control mono-input" placeholder="Scan or type barcode (e.g. 4800016644115) and press Enter..." onkeydown="handleScannerInput(event)" />
+              <button type="button" class="btn btn-primary btn-sm" onclick="scanEnteredBarcode()">Scan</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="simulateRandomScan()" title="Test scanner with an active product">Simulate Scan</button>
+              <button type="button" class="btn btn-outline btn-sm" id="toggle-calc-btn" onclick="togglePOSCalculator()">Calculator</button>
+            </div>
+          </div>
+          <div id="scanner-last-read" class="scanner-feedback d-none"></div>
+
+          <div class="pos-layout">
+            <div class="pos-catalog">
+              <div class="pos-toolbar">
+                <input type="text" id="pos-search" class="form-control" placeholder="Search product name or barcode..." oninput="filterPOSProducts()" onkeydown="handlePOSBarcodeEnter(event)" />
+                <select id="pos-category-filter" class="form-control" onchange="filterPOSProducts()">
+                  <option value="">All Categories</option>
+                </select>
+              </div>
+              <div class="pos-grid" id="pos-product-grid"></div>
+            </div>
+
+            <div class="pos-right-stack">
+              <div class="pos-cart-panel">
+                <div class="cart-header">
+                  <h3>Current Order</h3>
+                  <button class="btn btn-sm btn-outline" onclick="clearCart()">Clear</button>
+                </div>
+                <div class="cart-items" id="pos-cart-items"></div>
+                <div class="cart-summary">
+                  <div class="summary-row"><span>Items</span><span id="cart-item-count">0</span></div>
+                  <div class="summary-row total"><span>Total</span><span id="cart-total">PHP 0.00</span></div>
+
+                  <div class="form-group" style="margin-top:12px">
+                    <label class="form-label">Payment Method</label>
+                    <div class="payment-methods">
+                      <button type="button" class="pay-btn active" data-method="Cash" onclick="selectPaymentMethod('Cash')">Cash</button>
+                      <button type="button" class="pay-btn" data-method="GCash" onclick="selectPaymentMethod('GCash')">GCash</button>
+                      <button type="button" class="pay-btn" data-method="Card" onclick="selectPaymentMethod('Card')">Card</button>
+                    </div>
+                  </div>
+
+                  <div class="form-group" id="cash-tendered-group">
+                    <label class="form-label" for="pos-tendered">Amount Tendered (PHP)</label>
+                    <input type="number" id="pos-tendered" class="form-control mono-input" min="0" step="0.01" placeholder="0.00" oninput="calcChange()" />
+                    <div class="change-display">Change: <strong id="pos-change">PHP 0.00</strong></div>
+                  </div>
+
+                  <button class="btn btn-success btn-block btn-lg" onclick="completeSale()">Complete Sale &amp; Print Receipt</button>
+                </div>
+              </div>
+
+              <!-- Cashier Calculator UI -->
+              <div class="pos-calc-card" id="pos-calculator-card">
+                <div class="calc-header">
+                  <span>Cashier Calculator</span>
+                  <button type="button" class="btn btn-sm btn-outline" onclick="applyCalcToTendered()" title="Copy result to Amount Tendered">Use as Tendered</button>
+                </div>
+                <div class="calc-screen">
+                  <div class="calc-expr" id="calc-expr">&nbsp;</div>
+                  <div class="calc-display" id="calc-display">0</div>
+                </div>
+                <div class="calc-keys">
+                  <button type="button" class="calc-key fn" onclick="calcClear()">C</button>
+                  <button type="button" class="calc-key fn" onclick="calcBackspace()">DEL</button>
+                  <button type="button" class="calc-key op" onclick="calcInput('/')">/</button>
+                  <button type="button" class="calc-key op" onclick="calcInput('*')">x</button>
+                  <button type="button" class="calc-key" onclick="calcInput('7')">7</button>
+                  <button type="button" class="calc-key" onclick="calcInput('8')">8</button>
+                  <button type="button" class="calc-key" onclick="calcInput('9')">9</button>
+                  <button type="button" class="calc-key op" onclick="calcInput('-')">-</button>
+                  <button type="button" class="calc-key" onclick="calcInput('4')">4</button>
+                  <button type="button" class="calc-key" onclick="calcInput('5')">5</button>
+                  <button type="button" class="calc-key" onclick="calcInput('6')">6</button>
+                  <button type="button" class="calc-key op" onclick="calcInput('+')">+</button>
+                  <button type="button" class="calc-key" onclick="calcInput('1')">1</button>
+                  <button type="button" class="calc-key" onclick="calcInput('2')">2</button>
+                  <button type="button" class="calc-key" onclick="calcInput('3')">3</button>
+                  <button type="button" class="calc-key eq" onclick="calcEvaluate()" style="grid-row: span 2">=</button>
+                  <button type="button" class="calc-key" onclick="calcInput('0')" style="grid-column: span 2">0</button>
+                  <button type="button" class="calc-key" onclick="calcInput('.')">.</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ############ INVENTORY PAGE (Staff Workspace & Admin Inventory) ############ -->
+        <div class="page page-hidden" id="page-inventory">
+          <div id="staff-ops-banner" class="role-banner staff-banner d-none">
+            <div style="flex:1;min-width:260px">
+              <div class="banner-eyebrow">WAREHOUSE &amp; STOCK OPERATIONS</div>
+              <div class="banner-title">Inventory Staff Workspace</div>
+              <div class="banner-sub">All Stock-In, Adjustments, and Catalog changes you submit are routed to Pending Approvals for Administrator sign-off.</div>
+              <div class="staff-health-wrap" id="staff-health-meter"></div>
+            </div>
+            <div class="banner-actions">
+              <button class="btn btn-sm btn-outline-light" onclick="showPage('products')">Manage Products</button>
+              <button class="btn btn-sm btn-outline-light" onclick="showPage('suppliers')">Suppliers</button>
+              <button class="btn btn-sm btn-warning" onclick="showPage('pending')">My Requests</button>
+            </div>
+          </div>
+
+          <div class="stats-grid" id="inventory-stats"></div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Real-Time Inventory &amp; Reorder Points</div>
+              <div class="header-actions">
+                <input type="text" id="inventory-search" class="form-control sm" placeholder="Search product or barcode..." oninput="renderInventoryTable(this.value)" />
+                <select id="inventory-status-filter" class="form-control sm" onchange="renderInventoryTable()">
+                  <option value="all">All Stock Levels</option>
+                  <option value="alert">Needs Reorder (Low / Out)</option>
+                  <option value="healthy">Healthy Stock</option>
+                </select>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Product</th>
+                      <th>Supplier (Lead Time)</th>
+                      <th>In Stock</th>
+                      <th>Safety Stock</th>
+                      <th>ROP</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="inventory-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ############ PRODUCTS CRUD PAGE ############ -->
+        <div class="page page-hidden" id="page-products">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Product Catalog</div>
+              <div class="header-actions">
+                <input type="text" id="product-search" class="form-control sm" placeholder="Search barcode or name..." oninput="renderProductsTable()" />
+                <select id="product-status-filter" class="form-control sm" onchange="renderProductsTable()">
+                  <option value="active">Active Products</option>
+                  <option value="inactive">Archived / Inactive</option>
+                  <option value="all">All Products</option>
+                </select>
+                <button class="btn btn-primary btn-sm" onclick="openAddProduct()">+ Add Product</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Barcode</th>
+                      <th>Product Name</th>
+                      <th>Category</th>
+                      <th>Price</th>
+                      <th>Avg Demand/Day</th>
+                      <th>Supplier</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="products-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ############ SUPPLIERS CRUD PAGE ############ -->
+        <div class="page page-hidden" id="page-suppliers">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Supplier Directory</div>
+              <div class="header-actions">
+                <input type="text" id="supplier-search" class="form-control sm" placeholder="Search supplier..." oninput="renderSuppliersTable()" />
+                <select id="supplier-status-filter" class="form-control sm" onchange="renderSuppliersTable()">
+                  <option value="active">Active Suppliers</option>
+                  <option value="inactive">Archived / Inactive</option>
+                  <option value="all">All Suppliers</option>
+                </select>
+                <button class="btn btn-primary btn-sm" onclick="openAddSupplier()">+ Add Supplier</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Supplier Name</th>
+                      <th>Contact Person</th>
+                      <th>Phone</th>
+                      <th>Email</th>
+                      <th>Lead Time</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="suppliers-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ############ STAFF CRUD PAGE (Admin Only) ############ -->
+        <div class="page page-hidden" id="page-staff">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Staff &amp; User Accounts</div>
+              <div class="header-actions">
+                <input type="text" id="staff-search" class="form-control sm" placeholder="Search staff..." oninput="renderStaffTable()" />
+                <select id="staff-status-filter" class="form-control sm" onchange="renderStaffTable()">
+                  <option value="active">Active Users</option>
+                  <option value="inactive">Inactive Users</option>
+                  <option value="all">All Users</option>
+                </select>
+                <button class="btn btn-primary btn-sm" onclick="openAddStaff()">+ Add Staff</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Full Name</th>
+                      <th>Username</th>
+                      <th>Role</th>
+                      <th>Email</th>
+                      <th>Phone</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="staff-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ############ PENDING APPROVALS PAGE (Admin Review + Staff Status) ############ -->
+        <div class="page page-hidden" id="page-pending">
+          <div class="stats-grid" id="pending-stats"></div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title" id="pending-page-title">Pending Approval Requests</div>
+              <div class="header-actions">
+                <select id="pending-status-filter" class="form-control sm" onchange="renderPendingTable()">
+                  <option value="pending">Pending Only</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                  <option value="all">All Requests</option>
+                </select>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Requested By</th>
+                      <th>Module</th>
+                      <th>Action</th>
+                      <th>Summary</th>
+                      <th>Submitted</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="pending-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ############ REPORTS PAGE ############ -->
+        <div class="page page-hidden" id="page-reports">
+          <div class="card" style="margin-bottom:20px">
+            <div class="card-header">
+              <div class="card-title">Sales &amp; Inventory Analytics</div>
+              <div class="header-actions">
+                <select id="report-period" class="form-control sm" onchange="generateSalesReport()">
+                  <option value="today">Today</option>
+                  <option value="7days" selected>Last 7 Days</option>
+                  <option value="30days">Last 30 Days</option>
+                  <option value="all">All Time</option>
+                </select>
+                <button class="btn btn-sm btn-outline" onclick="exportSalesCSV()">Export CSV</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="stats-grid" id="report-stats"></div>
+              <div class="dashboard-grid" style="margin-top:16px">
+                <div class="card">
+                  <div class="card-header"><div class="card-title">Sales by Category</div></div>
+                  <div class="card-body" id="report-category-chart"></div>
+                </div>
+                <div class="card">
+                  <div class="card-header"><div class="card-title">Payment Method Breakdown</div></div>
+                  <div class="card-body" id="report-payment-chart"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div class="card-title">Transaction History</div></div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr><th>Receipt No</th><th>Date &amp; Time</th><th>Cashier</th><th>Method</th><th>Items</th><th>Total</th><th>Action</th></tr>
+                  </thead>
+                  <tbody id="report-sales-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ############ ABOUT US PAGE ############ -->
+        <div class="page page-hidden" id="page-about">
+          <div class="about-hero">
+            <div class="about-logo-svg">
+              <svg viewBox="0 0 64 64" width="72" height="72" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="RetailPro Logo">
+                <rect width="64" height="64" rx="16" fill="rgba(255,255,255,0.14)" stroke="rgba(255,255,255,0.36)" stroke-width="2"/>
+                <path d="M32 12L50 22V42L32 52L14 42V22L32 12Z" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round" fill="rgba(255,255,255,0.06)"/>
+                <path d="M14 22L32 32L50 22" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M32 32V52" stroke="#FFFFFF" stroke-width="2.2"/>
+                <path d="M20 38L26 34L32 37L43 27" stroke="#34D399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="43" cy="27" r="3" fill="#F59E0B"/>
+              </svg>
+            </div>
+            <h1>RetailPro</h1>
+            <p>Web-Based Sales and Inventory Management System with Reorder Point Forecasting</p>
+            <div class="about-badges">
+              <span class="about-pill">ISPMGT 313</span>
+              <span class="about-pill">BSIS 3-D</span>
+              <span class="about-pill">A.Y. 2026–2027</span>
+              <span class="about-pill">Prof. Charwin M. Padilla</span>
+            </div>
+          </div>
+
+          <div class="dashboard-grid">
+            <div class="card">
+              <div class="card-header"><div class="card-title">Project Overview &amp; Objectives</div></div>
+              <div class="card-body">
+                <p style="font-size:0.9rem;line-height:1.75;color:var(--gray);margin-bottom:12px">
+                  <strong>RetailPro</strong> is a centralized web-based application designed for small-to-medium retail enterprises (MSMEs) in the Philippines, aligned with the <strong>DTI MSME Development Plan 2023–2028</strong>.
+                </p>
+                <p style="font-size:0.9rem;line-height:1.75;color:var(--gray);margin-bottom:14px">
+                  It eliminates manual spreadsheet errors, unexpected stockouts, and unmonitored catalog edits by unifying POS checkout, automated Reorder Point forecasting, supplier lead-time tracking, and Administrator approval governance.
+                </p>
+                <div class="about-objectives">
+                  <div class="obj-chip">Zero-Stockout ROP Alerts</div>
+                  <div class="obj-chip">Role-Governed Access</div>
+                  <div class="obj-chip">Audit-Ready Approvals</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><div class="card-title">Core Capabilities</div></div>
+              <div class="card-body">
+                <div class="feature-list">
+                  <div class="feature-item">
+                    <div class="feature-item-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+                    <div class="feature-item-text"><div class="ftitle">Role-Tailored Workspaces</div><div class="fdesc">Distinct UIs for Administrator, Cashier, and Inventory Staff</div></div>
+                  </div>
+                  <div class="feature-item">
+                    <div class="feature-item-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+                    <div class="feature-item-text"><div class="ftitle">Approval Governance</div><div class="fdesc">Staff edits route to Admin Pending Approvals before applying</div></div>
+                  </div>
+                  <div class="feature-item">
+                    <div class="feature-item-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+                    <div class="feature-item-text"><div class="ftitle">ROP Forecasting</div><div class="fdesc">Automated reorder thresholds using ROP = (d x L) + SS</div></div>
+                  </div>
+                  <div class="feature-item">
+                    <div class="feature-item-icon"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg></div>
+                    <div class="feature-item-text"><div class="ftitle">Cloud-Ready Architecture</div><div class="fdesc">Structured for GitHub, Supabase PostgreSQL, and Vercel</div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- System Workflow Architecture -->
+            <div class="card card-full">
+              <div class="card-header"><div class="card-title">System Operational Workflow</div></div>
+              <div class="card-body">
+                <div class="workflow-steps">
+                  <div class="workflow-step">
+                    <div class="wf-num">01</div>
+                    <div class="wf-title">Cashier POS &amp; Barcode Scan</div>
+                    <div class="wf-desc">Cashier scans barcodes or picks items, computes change with the built-in calculator, completes Cash/GCash/Card checkout, and prints official receipts.</div>
+                  </div>
+                  <div class="workflow-step">
+                    <div class="wf-num">02</div>
+                    <div class="wf-title">Real-Time Stock &amp; ROP Engine</div>
+                    <div class="wf-desc">Inventory deducts automatically on sale. Whenever stock drops to or below ROP = (d x L) + SS, severity alerts notify Staff and Admin.</div>
+                  </div>
+                  <div class="workflow-step">
+                    <div class="wf-num">03</div>
+                    <div class="wf-title">Staff Requests &amp; Admin Approval</div>
+                    <div class="wf-desc">Staff submits Stock-In, adjustments, or catalog updates to Pending Approvals. Administrator reviews payloads and approves or rejects with audit logs.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Team Members -->
+            <div class="card card-full">
+              <div class="card-header"><div class="card-title">Project Team — BSIS 3-D</div></div>
+              <div class="card-body">
+                <div class="team-grid">
+                  <div class="team-card">
+                    <div class="team-avatar avatar-blue">JB</div>
+                    <div class="team-name">John Reiner L. Barcelona</div>
+                    <span class="team-role-badge">Project Manager</span>
+                    <div class="team-tags"><span>Scope &amp; Timeline</span><span>Stakeholder Lead</span></div>
+                    <div class="team-bio">Leads project coordination, scope management, and stakeholder communication. Ensures deliverables stay aligned with project milestones.</div>
+                  </div>
+                  <div class="team-card">
+                    <div class="team-avatar avatar-orange">JP</div>
+                    <div class="team-name">Janna P. Pa-Iman</div>
+                    <span class="team-role-badge">Systems Analyst</span>
+                    <div class="team-tags"><span>ERD &amp; DFD Design</span><span>QA Validation</span></div>
+                    <div class="team-bio">Leads requirements analysis, DFD/ERD architecture, data dictionary design, and functional validation against system specifications.</div>
+                  </div>
+                  <div class="team-card">
+                    <div class="team-avatar avatar-green">CT</div>
+                    <div class="team-name">Charies Tagnia</div>
+                    <span class="team-role-badge">Programmer</span>
+                    <div class="team-tags"><span>POS &amp; ROP Logic</span><span>Supabase &amp; Vercel</span></div>
+                    <div class="team-bio">Leads front-end and database-ready implementation, POS and ROP logic, unit testing, and cloud deployment setup.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><div class="card-title">Course &amp; Project Milestones</div></div>
+              <div class="card-body">
+                <table class="info-table">
+                  <tr><td>Course</td><td>ISPMGT 313 – Information Systems Planning and Management</td></tr>
+                  <tr><td>Section &amp; AY</td><td>BSIS 3-D &bull; A.Y. 2026–2027</td></tr>
+                  <tr><td>Instructor</td><td>Prof. Charwin M. Padilla</td></tr>
+                  <tr><td>Phase 1 (Aug 17, 2026)</td><td>Proposal, Scope &amp; Requirements Gathering</td></tr>
+                  <tr><td>Phase 2 (Sep 2026)</td><td>System Design, Database Schema &amp; UI Build</td></tr>
+                  <tr><td>Phase 3 (Oct 2026)</td><td>Testing, Validation &amp; Final Presentation</td></tr>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><div class="card-title">Technology &amp; Deployment Stack</div></div>
+              <div class="card-body">
+                <div class="tech-grid">
+                  <div class="tech-item"><strong>HTML5 &amp; CSS3</strong><span>Role-Themed Responsive UIs</span></div>
+                  <div class="tech-item"><strong>Modular JS</strong><span>Async DataService + ROP</span></div>
+                  <div class="tech-item"><strong>Supabase SQL</strong><span>PostgreSQL + RLS Schema</span></div>
+                  <div class="tech-item"><strong>GitHub &amp; Vercel</strong><span>CI/CD Static Deployment</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ############ PROFILE & OWNER/ADMIN DASHBOARD PAGE ############ -->
+        <div class="page page-hidden" id="page-profile">
+          <div class="profile-header">
+            <div class="profile-avatar-lg" id="profile-avatar-text">A</div>
+            <div class="profile-info">
+              <h2 id="profile-name">User Name</h2>
+              <p id="profile-email">email@example.com</p>
+              <span class="role-pill" id="profile-role">Role</span>
+            </div>
+            <div class="profile-meta-right">
+              <div>Username: <strong id="profile-username">—</strong></div>
+              <div>Member since: <strong id="profile-since">—</strong></div>
+              <div>Phone: <strong id="profile-phone">—</strong></div>
+            </div>
+          </div>
+
+          <div class="dashboard-grid">
+            <div class="card">
+              <div class="card-header"><div class="card-title">Edit My Profile</div></div>
+              <div class="card-body">
+                <div class="form-group"><label class="form-label">Full Name</label><input type="text" class="form-control" id="edit-full-name" /></div>
+                <div class="form-row">
+                  <div class="form-group"><label class="form-label">Email Address</label><input type="email" class="form-control" id="edit-email" /></div>
+                  <div class="form-group"><label class="form-label">Phone Number</label><input type="tel" class="form-control" id="edit-phone" /></div>
+                </div>
+                <div class="separator"></div>
+                <div class="form-group"><label class="form-label">New Password</label><input type="password" class="form-control" id="edit-new-password" placeholder="Leave blank to keep current" /></div>
+                <div class="form-group"><label class="form-label">Confirm New Password</label><input type="password" class="form-control" id="edit-confirm-password" placeholder="Repeat new password" /></div>
+                <button class="btn btn-primary btn-block" onclick="saveProfile()">Save Profile Changes</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header"><div class="card-title">Role Access Matrix</div></div>
+              <div class="card-body">
+                <div class="perm-block">
+                  <h4>Administrator (Owner)</h4>
+                  <ul>
+                    <li>Full Dashboard, Reports, POS, Inventory, and Profile Management</li>
+                    <li>Immediate CRUD on Staff, Products, and Suppliers</li>
+                    <li>Reviews, Approves, or Rejects all Staff Pending Requests</li>
+                  </ul>
+                </div>
+                <div class="perm-block">
+                  <h4>Cashier</h4>
+                  <ul>
+                    <li>Dedicated POS Terminal UI &amp; Receipt Printing</li>
+                    <li>Personal Shift Sales Summary &amp; Today's Transactions</li>
+                  </ul>
+                </div>
+                <div class="perm-block">
+                  <h4>Inventory Staff</h4>
+                  <ul>
+                    <li>Dedicated Stock &amp; ROP Operations Workspace</li>
+                    <li>May submit Product, Supplier, Stock-In, and Adjustment requests</li>
+                    <li>All Staff changes require Admin Approval via Pending queue</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <!-- Owner / Admin Embedded Management Tabs -->
+            <div class="card card-full d-none" id="admin-profile-hub">
+              <div class="card-header">
+                <div class="card-title">Owner / Admin Quick-Manage Console</div>
+                <div class="profile-tabs">
+                  <button type="button" class="tab-btn active" data-tab="staff" onclick="switchProfileTab('staff')">Editable Staff</button>
+                  <button type="button" class="tab-btn" data-tab="products" onclick="switchProfileTab('products')">Editable Products</button>
+                  <button type="button" class="tab-btn" data-tab="suppliers" onclick="switchProfileTab('suppliers')">Editable Suppliers</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="hub-toolbar">
+                  <input type="text" id="profile-hub-search" class="form-control sm" placeholder="Filter records..." oninput="renderProfileHub()" />
+                  <button type="button" class="btn btn-primary btn-sm" id="profile-hub-add-btn" onclick="profileHubAdd()">+ Add New</button>
+                </div>
+                <div class="table-wrap" style="margin-top:12px">
+                  <table class="table">
+                    <thead id="profile-hub-thead"></thead>
+                    <tbody id="profile-hub-tbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- Stock In Modal -->
+  <div id="modal-stock-in" class="modal-overlay d-none">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Stock In Delivery</h3>
+        <button class="modal-close" onclick="closeModal('modal-stock-in')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="stockin-inv-id" />
+        <input type="hidden" id="stockin-product-id" />
+        <div class="form-group"><label class="form-label">Product</label><input type="text" id="stockin-product-name" class="form-control" readonly /></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Current Stock</label><input type="number" id="stockin-current" class="form-control" readonly /></div>
+          <div class="form-group"><label class="form-label">Quantity to Add</label><input type="number" id="stockin-qty" class="form-control" min="1" value="10" /></div>
+        </div>
+        <div class="form-group"><label class="form-label">Delivery / Reference Note</label><input type="text" id="stockin-note" class="form-control" placeholder="e.g., PO-1024 supplier delivery" /></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('modal-stock-in')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveStockIn()">Submit Stock In</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Adjust Stock Modal -->
+  <div id="modal-adjust" class="modal-overlay d-none">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Adjust Stock &amp; Safety Level</h3>
+        <button class="modal-close" onclick="closeModal('modal-adjust')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="adjust-inv-id" />
+        <input type="hidden" id="adjust-product-id" />
+        <div class="form-group"><label class="form-label">Product</label><input type="text" id="adjust-product-name" class="form-control" readonly /></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">New Stock Quantity</label><input type="number" id="adjust-qty" class="form-control" min="0" /></div>
+          <div class="form-group"><label class="form-label">Safety Stock (SS)</label><input type="number" id="adjust-safety" class="form-control" min="0" /></div>
+        </div>
+        <div class="form-group"><label class="form-label">Reason for Adjustment</label><input type="text" id="adjust-reason" class="form-control" placeholder="e.g., Physical count reconciliation" /></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('modal-adjust')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveAdjust()">Save Adjustment</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Modal -->
+  <div id="modal-product" class="modal-overlay d-none">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-product-title">Add Product</h3>
+        <button class="modal-close" onclick="closeModal('modal-product')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="prod-id" />
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Barcode</label><input type="text" id="prod-barcode" class="form-control" placeholder="e.g., 4800016644115" /></div>
+          <div class="form-group"><label class="form-label">Category</label>
+            <select id="prod-category" class="form-control">
+              <option value="Food & Noodles">Food &amp; Noodles</option>
+              <option value="Beverages">Beverages</option>
+              <option value="Canned Goods">Canned Goods</option>
+              <option value="Snacks">Snacks</option>
+              <option value="Personal Care">Personal Care</option>
+              <option value="Household">Household</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label">Product Name</label><input type="text" id="prod-name" class="form-control" placeholder="Enter product name" /></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Selling Price (PHP)</label><input type="number" id="prod-price" class="form-control" min="0" step="0.01" /></div>
+          <div class="form-group"><label class="form-label">Cost Price (PHP)</label><input type="number" id="prod-cost" class="form-control" min="0" step="0.01" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Avg Daily Demand (d)</label><input type="number" id="prod-demand" class="form-control" min="0" value="10" /></div>
+          <div class="form-group"><label class="form-label">Supplier</label><select id="prod-supplier" class="form-control"></select></div>
+        </div>
+        <div class="form-row" id="prod-initial-stock-row">
+          <div class="form-group"><label class="form-label">Initial Stock</label><input type="number" id="prod-init-stock" class="form-control" min="0" value="50" /></div>
+          <div class="form-group"><label class="form-label">Safety Stock (SS)</label><input type="number" id="prod-safety" class="form-control" min="0" value="10" /></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('modal-product')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveProduct()">Save Product</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Supplier Modal -->
+  <div id="modal-supplier" class="modal-overlay d-none">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-supplier-title">Add Supplier</h3>
+        <button class="modal-close" onclick="closeModal('modal-supplier')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="sup-id" />
+        <div class="form-group"><label class="form-label">Supplier Name</label><input type="text" id="sup-name" class="form-control" /></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Contact Person</label><input type="text" id="sup-contact" class="form-control" /></div>
+          <div class="form-group"><label class="form-label">Lead Time (Days)</label><input type="number" id="sup-lead" class="form-control" min="1" value="5" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Phone</label><input type="text" id="sup-phone" class="form-control" /></div>
+          <div class="form-group"><label class="form-label">Email</label><input type="email" id="sup-email" class="form-control" /></div>
+        </div>
+        <div class="form-group"><label class="form-label">Address</label><input type="text" id="sup-address" class="form-control" /></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('modal-supplier')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveSupplier()">Save Supplier</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Staff Modal -->
+  <div id="modal-staff" class="modal-overlay d-none">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-staff-title">Add Staff Member</h3>
+        <button class="modal-close" onclick="closeModal('modal-staff')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="staff-id" />
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Full Name</label><input type="text" id="staff-fullname" class="form-control" /></div>
+          <div class="form-group"><label class="form-label">Role</label>
+            <select id="staff-role" class="form-control">
+              <option value="Cashier">Cashier</option>
+              <option value="Staff">Staff (Inventory)</option>
+              <option value="Administrator">Administrator</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Username</label><input type="text" id="staff-username" class="form-control" /></div>
+          <div class="form-group"><label class="form-label">Password</label><input type="password" id="staff-password" class="form-control" placeholder="Required for new account" /></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Email</label><input type="email" id="staff-email" class="form-control" /></div>
+          <div class="form-group"><label class="form-label">Phone</label><input type="text" id="staff-phone" class="form-control" /></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('modal-staff')">Cancel</button>
+        <button class="btn btn-primary" onclick="saveStaff()">Save Staff</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Approval Review Modal -->
+  <div id="modal-review" class="modal-overlay d-none">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Review Staff Request</h3>
+        <button class="modal-close" onclick="closeModal('modal-review')">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="review-req-id" />
+        <div id="review-details" class="review-details-box"></div>
+        <div class="form-group" style="margin-top:12px">
+          <label class="form-label">Admin Review Note (Optional)</label>
+          <input type="text" id="review-note" class="form-control" placeholder="Add approval or rejection note..." />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" onclick="closeModal('modal-review')">Close</button>
+        <button class="btn btn-danger" onclick="processReview('rejected')">Reject</button>
+        <button class="btn btn-success" onclick="processReview('approved')">Approve &amp; Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Receipt Modal (Print-Scoped) -->
+  <div id="modal-receipt" class="modal-overlay d-none print-scope">
+    <div class="modal-card receipt-modal">
+      <div class="modal-header no-print">
+        <h3>Official Receipt</h3>
+        <button class="modal-close" onclick="closeModal('modal-receipt')">&times;</button>
+      </div>
+      <div class="modal-body" id="receipt-content"></div>
+      <div class="modal-footer no-print">
+        <button class="btn btn-outline" onclick="closeModal('modal-receipt')">Close</button>
+        <button class="btn btn-primary" onclick="window.print()">Print Receipt</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/data-service.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
