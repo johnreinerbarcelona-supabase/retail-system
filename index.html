@@ -143,7 +143,6 @@
           <span class="role-badge-topbar" id="topbar-role-badge">Administrator</span>
         </div>
         <div class="topbar-right">
-          <span class="db-mode-pill" title="Database Adapter Mode">Mock DB (Supabase-Ready)</span>
           <button class="topbar-icon-btn d-none" id="topbar-pending-btn" onclick="showPage('pending')" title="Pending Approvals">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
             <span class="topbar-badge d-none" id="topbar-pending-count">0</span>
@@ -674,21 +673,21 @@
               <div class="card-body">
                 <div class="team-grid">
                   <div class="team-card">
-                    <div class="team-avatar avatar-blue">JB</div>
+                    <div class="team-avatar avatar-blue"><img src="assets/team/member-1.jpg" alt="John Reiner L. Barcelona" class="team-photo" /></div>
                     <div class="team-name">John Reiner L. Barcelona</div>
                     <span class="team-role-badge">Project Manager</span>
                     <div class="team-tags"><span>Scope &amp; Timeline</span><span>Stakeholder Lead</span></div>
                     <div class="team-bio">Leads project coordination, scope management, and stakeholder communication. Ensures deliverables stay aligned with project milestones.</div>
                   </div>
                   <div class="team-card">
-                    <div class="team-avatar avatar-orange">JP</div>
+                    <div class="team-avatar avatar-orange"><img src="assets/team/member-2.jpg" alt="Janna P. Pa-Iman" class="team-photo" /></div>
                     <div class="team-name">Janna P. Pa-Iman</div>
                     <span class="team-role-badge">Systems Analyst</span>
                     <div class="team-tags"><span>ERD &amp; DFD Design</span><span>QA Validation</span></div>
                     <div class="team-bio">Leads requirements analysis, DFD/ERD architecture, data dictionary design, and functional validation against system specifications.</div>
                   </div>
                   <div class="team-card">
-                    <div class="team-avatar avatar-green">CT</div>
+                    <div class="team-avatar avatar-green"><img src="assets/team/member-3.jpg" alt="Charies Tagnia" class="team-photo" /></div>
                     <div class="team-name">Charies Tagnia</div>
                     <span class="team-role-badge">Programmer</span>
                     <div class="team-tags"><span>POS &amp; ROP Logic</span><span>Supabase &amp; Vercel</span></div>
@@ -746,6 +745,14 @@
             <div class="card">
               <div class="card-header"><div class="card-title">Edit My Profile</div></div>
               <div class="card-body">
+                <div class="form-group">
+                  <label class="form-label">Profile Photo</label>
+                  <div class="upload-row">
+                    <img id="edit-profile-avatar-preview" class="upload-preview-avatar d-none" alt="Profile Preview" />
+                    <input type="file" id="edit-profile-avatar-file" class="form-control" accept="image/*" onchange="handleImageUpload(event, 'profile')" />
+                    <button type="button" class="btn btn-sm btn-outline" onclick="clearUploadedImage('profile')">Remove</button>
+                  </div>
+                </div>
                 <div class="form-group"><label class="form-label">Full Name</label><input type="text" class="form-control" id="edit-full-name" /></div>
                 <div class="form-row">
                   <div class="form-group"><label class="form-label">Email Address</label><input type="email" class="form-control" id="edit-email" /></div>
@@ -890,6 +897,14 @@
           </div>
         </div>
         <div class="form-group"><label class="form-label">Product Name</label><input type="text" id="prod-name" class="form-control" placeholder="Enter product name" /></div>
+        <div class="form-group">
+          <label class="form-label">Product Photo (Optional)</label>
+          <div class="upload-row">
+            <img id="prod-image-preview" class="upload-preview-thumb d-none" alt="Product Preview" />
+            <input type="file" id="prod-image-file" class="form-control" accept="image/*" onchange="handleImageUpload(event, 'product')" />
+            <button type="button" class="btn btn-sm btn-outline" onclick="clearUploadedImage('product')">Clear</button>
+          </div>
+        </div>
         <div class="form-row">
           <div class="form-group"><label class="form-label">Selling Price (PHP)</label><input type="number" id="prod-price" class="form-control" min="0" step="0.01" /></div>
           <div class="form-group"><label class="form-label">Cost Price (PHP)</label><input type="number" id="prod-cost" class="form-control" min="0" step="0.01" /></div>
@@ -946,6 +961,14 @@
       </div>
       <div class="modal-body">
         <input type="hidden" id="staff-id" />
+        <div class="form-group">
+          <label class="form-label">Staff Profile Photo (Optional)</label>
+          <div class="upload-row">
+            <img id="staff-avatar-preview" class="upload-preview-avatar d-none" alt="Staff Avatar Preview" />
+            <input type="file" id="staff-avatar-file" class="form-control" accept="image/*" onchange="handleImageUpload(event, 'staff')" />
+            <button type="button" class="btn btn-sm btn-outline" onclick="clearUploadedImage('staff')">Clear</button>
+          </div>
+        </div>
         <div class="form-row">
           <div class="form-group"><label class="form-label">Full Name</label><input type="text" id="staff-fullname" class="form-control" /></div>
           <div class="form-group"><label class="form-label">Role</label>
