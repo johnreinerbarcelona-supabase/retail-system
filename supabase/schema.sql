@@ -1,5 +1,5 @@
 -- RetailPro Supabase PostgreSQL Schema
--- Compatible with js/data-service.js (numeric IDs + Supabase JS v2)
+-- Compatible with js/data-service.js (numeric IDs + Supabase JS v2 + Realtime)
 
 -- 1. USERS (Administrator, Cashier, Staff)
 CREATE TABLE IF NOT EXISTS users (
@@ -111,11 +111,14 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 
 -- Indexes
 CREATE INDEX IF NOT EXISTS idx_products_barcode ON products(barcode);
+CREATE INDEX IF NOT EXISTS idx_inventory_product_id ON inventory(product_id);
+CREATE INDEX IF NOT EXISTS idx_sale_items_sale_id ON sale_items(sale_id);
 CREATE INDEX IF NOT EXISTS idx_sales_date ON sales(sale_date DESC);
 CREATE INDEX IF NOT EXISTS idx_approvals_status ON approval_requests(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs(created_at DESC);
 
 -- Enable RLS & allow frontend anon client access for demo/academic setup
--- (Tighten with Supabase Auth JWT policies for production)
+-- (Tighten with Supabase Auth JWT policies before production)
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE suppliers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE products ENABLE ROW LEVEL SECURITY;
@@ -128,9 +131,41 @@ ALTER TABLE audit_logs ENABLE ROW LEVEL SECURITY;
 DO $$
 DECLARE tbl TEXT;
 BEGIN
-  FOREACH tbl IN ARRAY ARRAY['users','suppliers','products','inventory','sales','sale_items','approval_requests','audit_logs']
+  FOREACH tbl IN ARRAY ARRAY[
+    'users',
+    'suppliers',
+    'products',
+    'inventory',
+    'sales',
+    'sale_items',
+    'approval_requests',
+    'audit_logs'
+  ]
   LOOP
     EXECUTE format('DROP POLICY IF EXISTS "allow_all_%s" ON %I;', tbl, tbl);
     EXECUTE format('CREATE POLICY "allow_all_%s" ON %I FOR ALL USING (true) WITH CHECK (true);', tbl, tbl);
+  END LOOP;
+END $$;
+
+-- Enable Realtime publication on all 8 tables
+DO $$
+DECLARE tbl TEXT;
+BEGIN
+  FOREACH tbl IN ARRAY ARRAY[
+    'users',
+    'suppliers',
+    'products',
+    'inventory',
+    'sales',
+    'sale_items',
+    'approval_requests',
+    'audit_logs'
+  ]
+  LOOP
+    BEGIN
+      EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE %I;', tbl);
+    EXCEPTION WHEN duplicate_object THEN
+      NULL;
+    END;
   END LOOP;
 END $$;
