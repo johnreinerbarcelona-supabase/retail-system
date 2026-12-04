@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RetailPro — Sales &amp; Inventory Management System</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)" />
+  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin />
+  <link href="[https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap](https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap)" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -16,7 +16,7 @@
     <div class="login-left">
       <div class="login-brand">
         <div class="brand-logo-svg">
-          <svg viewBox="0 0 56 56" width="52" height="52" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="RetailPro Logo">
+          <svg viewBox="0 0 56 56" width="52" height="52" fill="none" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" aria-label="RetailPro Logo">
             <defs>
               <linearGradient id="rpLogoGrad" x1="0" y1="0" x2="56" y2="56" gradientUnits="userSpaceOnUse">
                 <stop offset="0%" stop-color="#3B82F6"/>
@@ -39,7 +39,7 @@
 
       <h1 class="login-headline">Smart Retail Operations with Reorder Point Forecasting</h1>
       <p class="login-desc">
-        Centralized POS, real-time stock tracking, supplier lead-time management, and role-governed Admin approvals — built database-ready for Supabase &amp; Vercel.
+        Centralized POS, real-time stock tracking, supplier lead-time management, and role-governed Admin approvals — synced two-way with Supabase &amp; Vercel.
       </p>
 
       <div class="login-features">
@@ -100,7 +100,7 @@
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-header">
         <div class="sidebar-brand">
-          <svg viewBox="0 0 56 56" width="36" height="36" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <svg viewBox="0 0 56 56" width="36" height="36" fill="none" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)">
             <rect width="56" height="56" rx="14" fill="rgba(255,255,255,0.12)" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>
             <path d="M28 11L43 19.5V36.5L28 45L13 36.5V19.5L28 11Z" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round" fill="rgba(255,255,255,0.05)"/>
             <path d="M13 19.5L28 28L43 19.5" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
@@ -232,9 +232,8 @@
           </div>
         </div>
 
-        <!-- ############ POS PAGE (Cashier Workspace & Admin POS) ############ -->
+        <!-- ############ POS PAGE ############ -->
         <div class="page page-hidden" id="page-pos">
-          <!-- Cashier Shift Summary Banner (shown prominently for Cashier) -->
           <div id="cashier-shift-banner" class="role-banner cashier-banner d-none">
             <div>
               <div class="banner-eyebrow">POINT OF SALE TERMINAL</div>
@@ -244,7 +243,6 @@
             <div class="banner-metrics" id="cashier-shift-metrics"></div>
           </div>
 
-          <!-- Dedicated Barcode Scanner Bar -->
           <div class="scanner-bar" id="pos-scanner-bar">
             <div class="scanner-status">
               <span class="scanner-dot"></span>
@@ -301,7 +299,6 @@
                 </div>
               </div>
 
-              <!-- Cashier Calculator UI -->
               <div class="pos-calc-card" id="pos-calculator-card">
                 <div class="calc-header">
                   <span>Cashier Calculator</span>
@@ -336,7 +333,7 @@
           </div>
         </div>
 
-        <!-- ############ INVENTORY PAGE (Staff Workspace & Admin Inventory) ############ -->
+        <!-- ############ INVENTORY PAGE ############ -->
         <div class="page page-hidden" id="page-inventory">
           <div id="staff-ops-banner" class="role-banner staff-banner d-none">
             <div style="flex:1;min-width:260px">
@@ -460,7 +457,7 @@
           </div>
         </div>
 
-        <!-- ############ STAFF CRUD PAGE (Admin Only) ############ -->
+        <!-- ############ STAFF CRUD PAGE ############ -->
         <div class="page page-hidden" id="page-staff">
           <div class="card">
             <div class="card-header">
@@ -496,7 +493,7 @@
           </div>
         </div>
 
-        <!-- ############ PENDING APPROVALS PAGE (Admin Review + Staff Status) ############ -->
+        <!-- ############ PENDING APPROVALS PAGE ############ -->
         <div class="page page-hidden" id="page-pending">
           <div class="stats-grid" id="pending-stats"></div>
           <div class="card">
@@ -582,7 +579,7 @@
         <div class="page page-hidden" id="page-about">
           <div class="about-hero">
             <div class="about-logo-svg">
-              <svg viewBox="0 0 64 64" width="72" height="72" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="RetailPro Logo">
+              <svg viewBox="0 0 64 64" width="72" height="72" fill="none" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" aria-label="RetailPro Logo">
                 <rect width="64" height="64" rx="16" fill="rgba(255,255,255,0.14)" stroke="rgba(255,255,255,0.36)" stroke-width="2"/>
                 <path d="M32 12L50 22V42L32 52L14 42V22L32 12Z" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round" fill="rgba(255,255,255,0.06)"/>
                 <path d="M14 22L32 32L50 22" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round"/>
@@ -643,7 +640,6 @@
               </div>
             </div>
 
-            <!-- System Workflow Architecture -->
             <div class="card card-full">
               <div class="card-header"><div class="card-title">System Operational Workflow</div></div>
               <div class="card-body">
@@ -667,7 +663,6 @@
               </div>
             </div>
 
-            <!-- Team Members -->
             <div class="card card-full">
               <div class="card-header"><div class="card-title">Project Team — BSIS 3-D</div></div>
               <div class="card-body">
@@ -794,7 +789,6 @@
               </div>
             </div>
 
-            <!-- Owner / Admin Embedded Management Tabs -->
             <div class="card card-full d-none" id="admin-profile-hub">
               <div class="card-header">
                 <div class="card-title">Owner / Admin Quick-Manage Console</div>
@@ -1036,8 +1030,21 @@
   <!-- Toast Container -->
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="[https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2](https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2)"></script>
   <script src="js/data-service.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
+```[cite: 5]
+
+### Recommended Folder Layout for Vercel
+* `index.html`[cite: 5]
+* `vercel.json`
+* `css/style.css`[cite: 5]
+* `js/data-service.js`[cite: 5]
+* `js/app.js`[cite: 5]
+* `assets/team/...`[cite: 2, 5]
+* `supabase/schema.sql`[cite: 3]
+* `supabase/seed.sql`[cite: 4]
+
+*(Note: Because `SUPABASE_CONFIG.anonKey` is embedded in client-side JavaScript for a static Vercel app, keep RLS policies scoped appropriately for your project and move sensitive writes/auth checks to Supabase Auth + row-level policies before production use[cite: 2, 3].)*
