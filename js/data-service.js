@@ -1,8 +1,7 @@
 /**
  * RetailPro DataService Layer
- * Database-ready abstraction inclined with Supabase (PostgreSQL) & Vercel.
- * Currently runs in Mock LocalStorage mode; set SUPABASE_CONFIG.useSupabase = true
- * and provide your Supabase project URL & anon key to switch to live Supabase.
+ * Two-way synchronization with Supabase (PostgreSQL) + Realtime + LocalStorage cache
+ * Ready for static deployment on Vercel.
  */
 
 const SUPABASE_CONFIG = {
@@ -12,6 +11,16 @@ const SUPABASE_CONFIG = {
 };
 
 const DB_PREFIX = 'retailpro_v2_';
+const ALL_TABLES = [
+  'users',
+  'suppliers',
+  'products',
+  'inventory',
+  'sales',
+  'sale_items',
+  'approval_requests',
+  'audit_logs'
+];
 
 const SEED_DATA = {
   users: [
@@ -35,6 +44,7 @@ const SEED_DATA = {
       email: 'cashier@retailpro.ph',
       phone: '0917-555-0102',
       role: 'Cashier',
+      avatar_url: '',
       status: 'active',
       created_at: '2026-08-18T08:00:00Z'
     },
@@ -84,58 +94,38 @@ const SEED_DATA = {
     }
   ],
   products: [
-    { id: 1, barcode: '4800016644115', product_name: 'Lucky Me! Pancit Canton Original', category: 'Food & Noodles', unit_price: 15.00, cost_price: 11.50, avg_daily_demand: 25, supplier_id: 1, status: 'active' },
-    { id: 2, barcode: '4800016644221', product_name: 'Coca-Cola Mismo 295ml', category: 'Beverages', unit_price: 20.00, cost_price: 15.00, avg_daily_demand: 30, supplier_id: 2, status: 'active' },
-    { id: 3, barcode: '4800361390812', product_name: 'Nescafe Classic 25g Sachet', category: 'Beverages', unit_price: 18.00, cost_price: 13.50, avg_daily_demand: 20, supplier_id: 2, status: 'active' },
-    { id: 4, barcode: '4800092110443', product_name: 'Safeguard Pure White Soap 130g', category: 'Personal Care', unit_price: 42.00, cost_price: 33.00, avg_daily_demand: 8, supplier_id: 3, status: 'active' },
-    { id: 5, barcode: '4806502350019', product_name: 'Surf Powder Detergent 70g', category: 'Household', unit_price: 12.00, cost_price: 8.50, avg_daily_demand: 18, supplier_id: 3, status: 'active' },
-    { id: 6, barcode: '4800194121316', product_name: 'Century Tuna Flakes in Oil 155g', category: 'Canned Goods', unit_price: 38.00, cost_price: 30.00, avg_daily_demand: 12, supplier_id: 1, status: 'active' },
-    { id: 7, barcode: '4800049711129', product_name: 'Nature Spring Purified Water 500ml', category: 'Beverages', unit_price: 15.00, cost_price: 9.00, avg_daily_demand: 35, supplier_id: 2, status: 'active' },
-    { id: 8, barcode: '4800611520105', product_name: 'SkyFlakes Crackers Single Pack', category: 'Snacks', unit_price: 9.00, cost_price: 6.50, avg_daily_demand: 22, supplier_id: 1, status: 'active' },
-    { id: 9, barcode: '4800088120111', product_name: 'Colgate Great Regular 75ml', category: 'Personal Care', unit_price: 58.00, cost_price: 44.00, avg_daily_demand: 6, supplier_id: 3, status: 'active' },
-    { id: 10, barcode: '4800216110220', product_name: 'Argentina Corned Beef 150g', category: 'Canned Goods', unit_price: 44.00, cost_price: 35.00, avg_daily_demand: 10, supplier_id: 1, status: 'active' }
+    { id: 1, barcode: '4800016644115', product_name: 'Lucky Me! Pancit Canton Original', category: 'Food & Noodles', unit_price: 15.00, cost_price: 11.50, avg_daily_demand: 25, supplier_id: 1, image_url: '', status: 'active' },
+    { id: 2, barcode: '4800016644221', product_name: 'Coca-Cola Mismo 295ml', category: 'Beverages', unit_price: 20.00, cost_price: 15.00, avg_daily_demand: 30, supplier_id: 2, image_url: '', status: 'active' },
+    { id: 3, barcode: '4800361390812', product_name: 'Nescafe Classic 25g Sachet', category: 'Beverages', unit_price: 18.00, cost_price: 13.50, avg_daily_demand: 20, supplier_id: 2, image_url: '', status: 'active' },
+    { id: 4, barcode: '4800092110443', product_name: 'Safeguard Pure White Soap 130g', category: 'Personal Care', unit_price: 42.00, cost_price: 33.00, avg_daily_demand: 8, supplier_id: 3, image_url: '', status: 'active' },
+    { id: 5, barcode: '4806502350019', product_name: 'Surf Powder Detergent 70g', category: 'Household', unit_price: 12.00, cost_price: 8.50, avg_daily_demand: 18, supplier_id: 3, image_url: '', status: 'active' },
+    { id: 6, barcode: '4800194121316', product_name: 'Century Tuna Flakes in Oil 155g', category: 'Canned Goods', unit_price: 38.00, cost_price: 30.00, avg_daily_demand: 12, supplier_id: 1, image_url: '', status: 'active' },
+    { id: 7, barcode: '4800049711129', product_name: 'Nature Spring Purified Water 500ml', category: 'Beverages', unit_price: 15.00, cost_price: 9.00, avg_daily_demand: 35, supplier_id: 2, image_url: '', status: 'active' },
+    { id: 8, barcode: '4800611520105', product_name: 'SkyFlakes Crackers Single Pack', category: 'Snacks', unit_price: 9.00, cost_price: 6.50, avg_daily_demand: 22, supplier_id: 1, image_url: '', status: 'active' },
+    { id: 9, barcode: '4800088120111', product_name: 'Colgate Great Regular 75ml', category: 'Personal Care', unit_price: 58.00, cost_price: 44.00, avg_daily_demand: 6, supplier_id: 3, image_url: '', status: 'active' },
+    { id: 10, barcode: '4800216110220', product_name: 'Argentina Corned Beef 150g', category: 'Canned Goods', unit_price: 44.00, cost_price: 35.00, avg_daily_demand: 10, supplier_id: 1, image_url: '', status: 'active' }
   ],
   inventory: [
-    { id: 1, product_id: 1, quantity_in_stock: 120, safety_stock: 20, reorder_point: 95, last_updated: new Date().toISOString() },
-    { id: 2, product_id: 2, quantity_in_stock: 42, safety_stock: 25, reorder_point: 175, last_updated: new Date().toISOString() },
-    { id: 3, product_id: 3, quantity_in_stock: 85, safety_stock: 15, reorder_point: 115, last_updated: new Date().toISOString() },
-    { id: 4, product_id: 4, quantity_in_stock: 64, safety_stock: 10, reorder_point: 66, last_updated: new Date().toISOString() },
-    { id: 5, product_id: 5, quantity_in_stock: 150, safety_stock: 20, reorder_point: 146, last_updated: new Date().toISOString() },
-    { id: 6, product_id: 6, quantity_in_stock: 18, safety_stock: 15, reorder_point: 51, last_updated: new Date().toISOString() },
-    { id: 7, product_id: 7, quantity_in_stock: 210, safety_stock: 30, reorder_point: 205, last_updated: new Date().toISOString() },
-    { id: 8, product_id: 8, quantity_in_stock: 95, safety_stock: 15, reorder_point: 81, last_updated: new Date().toISOString() },
-    { id: 9, product_id: 9, quantity_in_stock: 0, safety_stock: 8, reorder_point: 50, last_updated: new Date().toISOString() },
-    { id: 10, product_id: 10, quantity_in_stock: 55, safety_stock: 12, reorder_point: 42, last_updated: new Date().toISOString() }
+    { id: 1, product_id: 1, quantity_in_stock: 120, safety_stock: 20, reorder_point: 95, last_updated: '2026-08-17T08:00:00Z' },
+    { id: 2, product_id: 2, quantity_in_stock: 42, safety_stock: 25, reorder_point: 175, last_updated: '2026-08-17T08:00:00Z' },
+    { id: 3, product_id: 3, quantity_in_stock: 85, safety_stock: 15, reorder_point: 115, last_updated: '2026-08-17T08:00:00Z' },
+    { id: 4, product_id: 4, quantity_in_stock: 64, safety_stock: 10, reorder_point: 66, last_updated: '2026-08-17T08:00:00Z' },
+    { id: 5, product_id: 5, quantity_in_stock: 150, safety_stock: 20, reorder_point: 146, last_updated: '2026-08-17T08:00:00Z' },
+    { id: 6, product_id: 6, quantity_in_stock: 18, safety_stock: 15, reorder_point: 51, last_updated: '2026-08-17T08:00:00Z' },
+    { id: 7, product_id: 7, quantity_in_stock: 210, safety_stock: 30, reorder_point: 205, last_updated: '2026-08-17T08:00:00Z' },
+    { id: 8, product_id: 8, quantity_in_stock: 95, safety_stock: 15, reorder_point: 81, last_updated: '2026-08-17T08:00:00Z' },
+    { id: 9, product_id: 9, quantity_in_stock: 0, safety_stock: 8, reorder_point: 50, last_updated: '2026-08-17T08:00:00Z' },
+    { id: 10, product_id: 10, quantity_in_stock: 55, safety_stock: 12, reorder_point: 42, last_updated: '2026-08-17T08:00:00Z' }
   ],
-  sales: (() => {
-    const list = [];
-    const now = new Date();
-    const samples = [
-      { daysAgo: 6, total: 485, user_id: 2, method: 'Cash' },
-      { daysAgo: 5, total: 620, user_id: 2, method: 'GCash' },
-      { daysAgo: 4, total: 540, user_id: 2, method: 'Cash' },
-      { daysAgo: 3, total: 790, user_id: 2, method: 'Card' },
-      { daysAgo: 2, total: 845, user_id: 2, method: 'Cash' },
-      { daysAgo: 1, total: 910, user_id: 2, method: 'GCash' },
-      { daysAgo: 0, total: 365, user_id: 2, method: 'Cash' }
-    ];
-    samples.forEach((s, idx) => {
-      const d = new Date(now);
-      d.setDate(d.getDate() - s.daysAgo);
-      d.setHours(10 + idx, 15, 0, 0);
-      list.push({
-        id: idx + 1,
-        receipt_no: `RCP-20260${820 + idx}`,
-        user_id: s.user_id,
-        total_amount: s.total,
-        amount_tendered: s.total,
-        change_amount: 0,
-        payment_method: s.method,
-        sale_date: d.toISOString()
-      });
-    });
-    return list;
-  })(),
+  sales: [
+    { id: 1, receipt_no: 'RCP-20260820', user_id: 2, total_amount: 485, amount_tendered: 500, change_amount: 15, payment_method: 'Cash', sale_date: '2026-11-28T10:15:00Z' },
+    { id: 2, receipt_no: 'RCP-20260821', user_id: 2, total_amount: 620, amount_tendered: 620, change_amount: 0, payment_method: 'GCash', sale_date: '2026-11-29T11:15:00Z' },
+    { id: 3, receipt_no: 'RCP-20260822', user_id: 2, total_amount: 540, amount_tendered: 600, change_amount: 60, payment_method: 'Cash', sale_date: '2026-11-30T12:15:00Z' },
+    { id: 4, receipt_no: 'RCP-20260823', user_id: 2, total_amount: 790, amount_tendered: 790, change_amount: 0, payment_method: 'Card', sale_date: '2026-12-01T13:15:00Z' },
+    { id: 5, receipt_no: 'RCP-20260824', user_id: 2, total_amount: 845, amount_tendered: 900, change_amount: 55, payment_method: 'Cash', sale_date: '2026-12-02T14:15:00Z' },
+    { id: 6, receipt_no: 'RCP-20260825', user_id: 2, total_amount: 910, amount_tendered: 910, change_amount: 0, payment_method: 'GCash', sale_date: '2026-12-03T15:15:00Z' },
+    { id: 7, receipt_no: 'RCP-20260826', user_id: 2, total_amount: 365, amount_tendered: 400, change_amount: 35, payment_method: 'Cash', sale_date: '2026-12-04T09:15:00Z' }
+  ],
   sale_items: [
     { id: 1, sale_id: 1, product_id: 1, product_name: 'Lucky Me! Pancit Canton Original', quantity: 10, unit_price: 15, subtotal: 150 },
     { id: 2, sale_id: 1, product_id: 2, product_name: 'Coca-Cola Mismo 295ml', quantity: 10, unit_price: 20, subtotal: 200 },
@@ -172,35 +162,7 @@ const SEED_DATA = {
       reviewed_by: null,
       reviewed_by_name: null,
       review_note: '',
-      created_at: new Date(Date.now() - 3600000).toISOString(),
-      reviewed_at: null
-    },
-    {
-      id: 2,
-      requested_by: 3,
-      requested_by_name: 'Janna P. Pa-Iman',
-      requested_by_role: 'Staff',
-      entity_type: 'product',
-      action_type: 'create',
-      target_id: null,
-      summary: 'Add new product: Bear Brand Fortified 33g (Beverages, PHP 14.00)',
-      payload: {
-        barcode: '4800361399990',
-        product_name: 'Bear Brand Fortified 33g',
-        category: 'Beverages',
-        unit_price: 14.00,
-        cost_price: 10.50,
-        avg_daily_demand: 24,
-        supplier_id: 2,
-        initial_stock: 100,
-        safety_stock: 20
-      },
-      previous_data: null,
-      status: 'pending',
-      reviewed_by: null,
-      reviewed_by_name: null,
-      review_note: '',
-      created_at: new Date(Date.now() - 1800000).toISOString(),
+      created_at: '2026-12-04T08:00:00Z',
       reviewed_at: null
     }
   ],
@@ -219,13 +181,18 @@ const SEED_DATA = {
 };
 
 const DB = {
-  init() {
-    Object.keys(SEED_DATA).forEach(table => {
+  _sbClient: null,
+  _channel: null,
+  _suppressRemoteApply: false,
+
+  initLocalCacheIfEmpty() {
+    ALL_TABLES.forEach(table => {
       if (!localStorage.getItem(DB_PREFIX + table)) {
-        localStorage.setItem(DB_PREFIX + table, JSON.stringify(SEED_DATA[table]));
+        localStorage.setItem(DB_PREFIX + table, JSON.stringify(SEED_DATA[table] || []));
       }
     });
   },
+
   get(table) {
     try {
       return JSON.parse(localStorage.getItem(DB_PREFIX + table)) || [];
@@ -233,75 +200,181 @@ const DB = {
       return [];
     }
   },
-  set(table, rows) {
-    const prevRows = this.get(table);
+
+  setLocal(table, rows) {
     localStorage.setItem(DB_PREFIX + table, JSON.stringify(rows));
-    this.pushToSupabase(table, rows, prevRows);
   },
+
+  set(table, rows, { sync = true } = {}) {
+    const prevRows = this.get(table);
+    this.setLocal(table, rows);
+    if (sync && SUPABASE_CONFIG.useSupabase) {
+      return this.pushToSupabase(table, rows, prevRows);
+    }
+    return Promise.resolve();
+  },
+
   getClient() {
     if (!SUPABASE_CONFIG.useSupabase || !SUPABASE_CONFIG.url || !SUPABASE_CONFIG.anonKey) return null;
     if (!window.supabase || typeof window.supabase.createClient !== 'function') return null;
     if (!this._sbClient) {
-      this._sbClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
+      this._sbClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, {
+        realtime: { params: { eventsPerSecond: 20 } }
+      });
     }
     return this._sbClient;
   },
-  async syncFromSupabase() {
-    const client = this.getClient();
-    if (!client) return false;
-    try {
-      const tables = Object.keys(SEED_DATA);
-      for (const tbl of tables) {
-        const { data, error } = await client.from(tbl).select('*').order('id', { ascending: true });
-        if (!error && Array.isArray(data)) {
-          localStorage.setItem(DB_PREFIX + tbl, JSON.stringify(data));
-        }
-      }
-      return true;
-    } catch (err) {
-      console.warn('Supabase sync failed, falling back to local cache:', err);
-      return false;
-    }
-  },
-  async pushToSupabase(table, rows, prevRows = []) {
+
+  async seedSupabaseIfEmpty() {
     const client = this.getClient();
     if (!client) return;
     try {
-      const nextIds = new Set(rows.map(r => r.id));
-      const deletedIds = prevRows.filter(r => !nextIds.has(r.id)).map(r => r.id);
-      if (deletedIds.length) {
-        const { error: delErr } = await client.from(table).delete().in('id', deletedIds);
-        if (delErr) console.warn(`Supabase delete warning (${table}):`, delErr);
-      }
-      if (rows.length) {
-        const { error: upErr } = await client.from(table).upsert(rows, { onConflict: 'id' });
-        if (upErr) console.warn(`Supabase upsert warning (${table}):`, upErr);
+      const { count, error } = await client.from('users').select('id', { count: 'exact', head: true });
+      if (!error && (count === 0 || count === null)) {
+        for (const tbl of ALL_TABLES) {
+          const rows = SEED_DATA[tbl] || [];
+          if (rows.length) {
+            await client.from(tbl).upsert(rows, { onConflict: 'id' });
+          }
+        }
       }
     } catch (err) {
-      console.warn(`Supabase sync warning (${table}):`, err);
+      console.warn('Supabase seed check skipped:', err);
     }
   },
+
+  async syncFromSupabase() {
+    const client = this.getClient();
+    if (!client) {
+      this.initLocalCacheIfEmpty();
+      return false;
+    }
+    try {
+      await this.seedSupabaseIfEmpty();
+      let anySynced = false;
+      for (const tbl of ALL_TABLES) {
+        const { data, error } = await client.from(tbl).select('*').order('id', { ascending: true });
+        if (!error && Array.isArray(data)) {
+          this.setLocal(tbl, data);
+          anySynced = true;
+        } else if (error) {
+          console.warn(`Supabase fetch error (${tbl}):`, error.message);
+          if (!localStorage.getItem(DB_PREFIX + tbl)) {
+            this.setLocal(tbl, SEED_DATA[tbl] || []);
+          }
+        }
+      }
+      return anySynced;
+    } catch (err) {
+      console.warn('Supabase initial sync failed, using local cache:', err);
+      this.initLocalCacheIfEmpty();
+      return false;
+    }
+  },
+
+  async pushToSupabase(table, rows, prevRows = []) {
+    const client = this.getClient();
+    if (!client) return;
+    this._suppressRemoteApply = true;
+    try {
+      const nextIds = new Set(rows.map(r => Number(r.id)));
+      const deletedIds = prevRows
+        .filter(r => !nextIds.has(Number(r.id)))
+        .map(r => r.id);
+
+      if (deletedIds.length) {
+        const { error: delErr } = await client.from(table).delete().in('id', deletedIds);
+        if (delErr) console.warn(`Supabase delete error (${table}):`, delErr.message);
+      }
+
+      if (rows.length) {
+        const { error: upErr } = await client.from(table).upsert(rows, { onConflict: 'id' });
+        if (upErr) console.warn(`Supabase upsert error (${table}):`, upErr.message);
+      }
+    } catch (err) {
+      console.warn(`Supabase push error (${table}):`, err);
+    } finally {
+      setTimeout(() => {
+        this._suppressRemoteApply = false;
+      }, 250);
+    }
+  },
+
+  subscribeRealtime(onRemoteChange) {
+    const client = this.getClient();
+    if (!client) return null;
+
+    if (this._channel) {
+      client.removeChannel(this._channel);
+      this._channel = null;
+    }
+
+    const channel = client.channel('retailpro-db-sync');
+    ALL_TABLES.forEach(table => {
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table },
+        payload => {
+          if (this._suppressRemoteApply) return;
+          const current = this.get(table);
+          const ev = payload.eventType;
+
+          if (ev === 'INSERT' || ev === 'UPDATE') {
+            const row = payload.new;
+            const idx = current.findIndex(r => Number(r.id) === Number(row.id));
+            if (idx === -1) current.push(row);
+            else current[idx] = row;
+            current.sort((a, b) => Number(a.id) - Number(b.id));
+            this.setLocal(table, current);
+          } else if (ev === 'DELETE') {
+            const oldId = Number(payload.old?.id);
+            const filtered = current.filter(r => Number(r.id) !== oldId);
+            this.setLocal(table, filtered);
+          }
+
+          if (typeof onRemoteChange === 'function') {
+            onRemoteChange(table, payload);
+          }
+        }
+      );
+    });
+
+    channel.subscribe(status => {
+      if (status === 'SUBSCRIBED') {
+        console.info('RetailPro Realtime sync connected to Supabase.');
+      }
+    });
+
+    this._channel = channel;
+    return channel;
+  },
+
   nextId(table) {
     const rows = this.get(table);
     return rows.length ? Math.max(...rows.map(r => Number(r.id) || 0)) + 1 : 1;
   },
-  resetAll() {
-    Object.keys(SEED_DATA).forEach(table => {
-      localStorage.setItem(DB_PREFIX + table, JSON.stringify(SEED_DATA[table]));
-    });
+
+  async resetAll() {
+    for (const table of ALL_TABLES) {
+      const rows = SEED_DATA[table] || [];
+      await this.set(table, rows, { sync: true });
+    }
   }
 };
 
-/**
- * Async-ready repository facade for Supabase migration.
- * UI modules can call DataService methods; when SUPABASE_CONFIG.useSupabase
- * is enabled, swap the implementation inside these methods to call Supabase JS SDK.
- */
 const DataService = {
   mode() {
-    return SUPABASE_CONFIG.useSupabase ? 'supabase' : 'mock-localstorage';
+    return SUPABASE_CONFIG.useSupabase ? 'supabase-realtime' : 'localstorage';
   },
   async list(table) {
+    const client = DB.getClient();
+    if (client) {
+      const { data, error } = await client.from(table).select('*').order('id', { ascending: true });
+      if (!error && Array.isArray(data)) {
+        DB.setLocal(table, data);
+        return data;
+      }
+    }
     return DB.get(table);
   },
   async insert(table, record) {
@@ -309,22 +382,20 @@ const DataService = {
     const id = record.id || DB.nextId(table);
     const row = { ...record, id };
     rows.push(row);
-    DB.set(table, rows);
+    await DB.set(table, rows, { sync: true });
     return row;
   },
   async update(table, id, patch) {
     const rows = DB.get(table);
-    const idx = rows.findIndex(r => r.id === id);
+    const idx = rows.findIndex(r => Number(r.id) === Number(id));
     if (idx === -1) return null;
     rows[idx] = { ...rows[idx], ...patch };
-    DB.set(table, rows);
+    await DB.set(table, rows, { sync: true });
     return rows[idx];
   },
   async remove(table, id) {
-    const rows = DB.get(table).filter(r => r.id !== id);
-    DB.set(table, rows);
+    const rows = DB.get(table).filter(r => Number(r.id) !== Number(id));
+    await DB.set(table, rows, { sync: true });
     return true;
   }
 };
-
-DB.init();
