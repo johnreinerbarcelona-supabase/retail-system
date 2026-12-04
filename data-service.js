@@ -219,6 +219,11 @@ const SEED_DATA = {
 };
 
 const DB = {
+  _sbClient: null,
+  _writeQueues: {},
+  _realtimeChannel: null,
+  _syncing: false,
+
   init() {
     Object.keys(SEED_DATA).forEach(table => {
       if (!localStorage.getItem(DB_PREFIX + table)) {
@@ -226,68 +231,111 @@ const DB = {
       }
     });
   },
+
   get(table) {
-    try {
-      return JSON.parse(localStorage.getItem(DB_PREFIX + table)) || [];
-    } catch {
-      return [];
-    }
+    try { return JSON.parse(localStorage.getItem(DB_PREFIX + table)) || []; }
+    catch { return []; }
   },
+
   set(table, rows) {
-    const prevRows = this.get(table);
+    const previousRows = this.get(table);
     localStorage.setItem(DB_PREFIX + table, JSON.stringify(rows));
-    this.pushToSupabase(table, rows, prevRows);
+    this.pushToSupabase(table, rows, previousRows);
   },
+
   getClient() {
     if (!SUPABASE_CONFIG.useSupabase || !SUPABASE_CONFIG.url || !SUPABASE_CONFIG.anonKey) return null;
     if (!window.supabase || typeof window.supabase.createClient !== 'function') return null;
-    if (!this._sbClient) {
-      this._sbClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
-    }
+    if (!this._sbClient) this._sbClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
     return this._sbClient;
   },
+
   async syncFromSupabase() {
     const client = this.getClient();
-    if (!client) return false;
-    try {
-      const tables = Object.keys(SEED_DATA);
-      for (const tbl of tables) {
-        const { data, error } = await client.from(tbl).select('*').order('id', { ascending: true });
-        if (!error && Array.isArray(data)) {
-          localStorage.setItem(DB_PREFIX + tbl, JSON.stringify(data));
-        }
-      }
-      return true;
-    } catch (err) {
-      console.warn('Supabase sync failed, falling back to local cache:', err);
+    if (!client) {
+      console.error('Supabase client unavailable. Check the SDK script and configuration.');
       return false;
     }
-  },
-  async pushToSupabase(table, rows, prevRows = []) {
-    const client = this.getClient();
-    if (!client) return;
+    this._syncing = true;
     try {
-      const nextIds = new Set(rows.map(r => r.id));
-      const deletedIds = prevRows.filter(r => !nextIds.has(r.id)).map(r => r.id);
-      if (deletedIds.length) {
-        const { error: delErr } = await client.from(table).delete().in('id', deletedIds);
-        if (delErr) console.warn(`Supabase delete warning (${table}):`, delErr);
+      for (const table of Object.keys(SEED_DATA)) {
+        const { data, error } = await client.from(table).select('*').order('id', { ascending: true });
+        if (error) throw new Error(`Could not load "${table}": ${error.message}`);
+        localStorage.setItem(DB_PREFIX + table, JSON.stringify(data || []));
       }
-      if (rows.length) {
-        const { error: upErr } = await client.from(table).upsert(rows, { onConflict: 'id' });
-        if (upErr) console.warn(`Supabase upsert warning (${table}):`, upErr);
-      }
-    } catch (err) {
-      console.warn(`Supabase sync warning (${table}):`, err);
+      this.subscribeToChanges();
+      console.info('RetailPro connected: initial data loaded from Supabase.');
+      return true;
+    } catch (error) {
+      console.error('RetailPro Supabase initial sync failed:', error);
+      return false;
+    } finally {
+      this._syncing = false;
     }
   },
+
+  async pushToSupabase(table, rows, previousRows = []) {
+    const client = this.getClient();
+    if (!client || this._syncing || !Object.prototype.hasOwnProperty.call(SEED_DATA, table)) return;
+    const snapshot = JSON.parse(JSON.stringify(rows));
+    const previousSnapshot = JSON.parse(JSON.stringify(previousRows));
+
+    this._writeQueues[table] = (this._writeQueues[table] || Promise.resolve())
+      .then(async () => {
+        const nextIds = new Set(snapshot.map(row => String(row.id)));
+        const deletedIds = previousSnapshot.filter(row => !nextIds.has(String(row.id))).map(row => row.id);
+        if (deletedIds.length) {
+          const { error } = await client.from(table).delete().in('id', deletedIds);
+          if (error) throw error;
+        }
+        if (snapshot.length) {
+          const { error } = await client.from(table).upsert(snapshot, { onConflict: 'id' });
+          if (error) throw error;
+        }
+        console.info(`RetailPro synced ${table} to Supabase.`);
+      })
+      .catch(error => {
+        console.error(`RetailPro could not sync "${table}" to Supabase:`, error);
+        window.dispatchEvent(new CustomEvent('retailpro:sync-error', {
+          detail: { table, message: error.message || String(error) }
+        }));
+      });
+    return this._writeQueues[table];
+  },
+
+  subscribeToChanges() {
+    const client = this.getClient();
+    if (!client || this._realtimeChannel) return;
+    const channel = client.channel('retailpro-database-sync');
+    for (const table of Object.keys(SEED_DATA)) {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table }, async () => {
+        const { data, error } = await client.from(table).select('*').order('id', { ascending: true });
+        if (error) {
+          console.error(`Realtime refresh failed for ${table}:`, error);
+          return;
+        }
+        localStorage.setItem(DB_PREFIX + table, JSON.stringify(data || []));
+        window.dispatchEvent(new CustomEvent('retailpro:data-changed', {
+          detail: { table, source: 'supabase' }
+        }));
+      });
+    }
+    this._realtimeChannel = channel;
+    channel.subscribe(status => {
+      if (status === 'SUBSCRIBED') console.info('RetailPro live database updates are active.');
+      if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') console.error('RetailPro realtime issue:', status);
+    });
+  },
+
   nextId(table) {
     const rows = this.get(table);
-    return rows.length ? Math.max(...rows.map(r => Number(r.id) || 0)) + 1 : 1;
+    return rows.length ? Math.max(...rows.map(row => Number(row.id) || 0)) + 1 : 1;
   },
+
   resetAll() {
     Object.keys(SEED_DATA).forEach(table => {
       localStorage.setItem(DB_PREFIX + table, JSON.stringify(SEED_DATA[table]));
+      this.pushToSupabase(table, SEED_DATA[table], []);
     });
   }
 };
@@ -298,31 +346,54 @@ const DB = {
  * is enabled, swap the implementation inside these methods to call Supabase JS SDK.
  */
 const DataService = {
-  mode() {
-    return SUPABASE_CONFIG.useSupabase ? 'supabase' : 'mock-localstorage';
-  },
+  mode() { return SUPABASE_CONFIG.useSupabase ? 'supabase' : 'mock-localstorage'; },
+
   async list(table) {
-    return DB.get(table);
+    const client = DB.getClient();
+    if (!client) return DB.get(table);
+    const { data, error } = await client.from(table).select('*').order('id', { ascending: true });
+    if (error) throw error;
+    localStorage.setItem(DB_PREFIX + table, JSON.stringify(data || []));
+    return data || [];
   },
+
   async insert(table, record) {
+    const client = DB.getClient();
+    if (client) {
+      const { data, error } = await client.from(table).insert(record).select().single();
+      if (error) throw error;
+      const rows = DB.get(table); rows.push(data);
+      localStorage.setItem(DB_PREFIX + table, JSON.stringify(rows));
+      return data;
+    }
     const rows = DB.get(table);
-    const id = record.id || DB.nextId(table);
-    const row = { ...record, id };
-    rows.push(row);
-    DB.set(table, rows);
-    return row;
+    const row = { ...record, id: record.id || DB.nextId(table) };
+    rows.push(row); DB.set(table, rows); return row;
   },
+
   async update(table, id, patch) {
+    const client = DB.getClient();
+    if (client) {
+      const { data, error } = await client.from(table).update(patch).eq('id', id).select().single();
+      if (error) throw error;
+      localStorage.setItem(DB_PREFIX + table, JSON.stringify(DB.get(table).map(row => Number(row.id) === Number(id) ? data : row)));
+      return data;
+    }
     const rows = DB.get(table);
-    const idx = rows.findIndex(r => r.id === id);
-    if (idx === -1) return null;
-    rows[idx] = { ...rows[idx], ...patch };
-    DB.set(table, rows);
-    return rows[idx];
+    const index = rows.findIndex(row => Number(row.id) === Number(id));
+    if (index < 0) return null;
+    rows[index] = { ...rows[index], ...patch }; DB.set(table, rows); return rows[index];
   },
+
   async remove(table, id) {
-    const rows = DB.get(table).filter(r => r.id !== id);
-    DB.set(table, rows);
+    const client = DB.getClient();
+    if (client) {
+      const { error } = await client.from(table).delete().eq('id', id);
+      if (error) throw error;
+      localStorage.setItem(DB_PREFIX + table, JSON.stringify(DB.get(table).filter(row => Number(row.id) !== Number(id))));
+      return true;
+    }
+    DB.set(table, DB.get(table).filter(row => Number(row.id) !== Number(id)));
     return true;
   }
 };

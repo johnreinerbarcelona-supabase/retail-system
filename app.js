@@ -1930,3 +1930,36 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
   showLogin();
 });
+
+
+// Reflect edits made directly in Supabase in the currently open workspace.
+window.addEventListener('retailpro:data-changed', event => {
+  const table = event.detail?.table;
+  const page = State.currentPage;
+  try {
+    if (table === 'users') {
+      if (State.currentUserId && !State.getUser()) {
+        Auth.logout();
+        toast('Your account was changed or deactivated. Please sign in again.', 'warning');
+        return;
+      }
+      if (page === 'staff') renderStaffTable();
+      if (page === 'profile') loadProfile();
+    }
+    if (table === 'products' && page === 'products') renderProductsTable();
+    if (table === 'suppliers' && page === 'suppliers') renderSuppliersTable();
+    if (table === 'inventory' && page === 'inventory') renderInventoryTable();
+    if (table === 'approval_requests' && page === 'pending') renderPendingTable();
+    if (['sales', 'sale_items'].includes(table) && page === 'reports') loadReports();
+    if (['sales', 'sale_items', 'inventory', 'products'].includes(table) && page === 'dashboard') loadDashboard();
+    if (['products', 'suppliers', 'users'].includes(table) && page === 'profile') renderProfileHub();
+  } catch (error) {
+    console.error('RetailPro UI refresh failed:', error);
+  }
+});
+
+window.addEventListener('retailpro:sync-error', event => {
+  const detail = event.detail || {};
+  console.error(`Database save failed for ${detail.table || 'unknown table'}: ${detail.message || 'Unknown error'}`);
+  if (typeof toast === 'function') toast(`Database save failed (${detail.table || 'table'}). Check connection and permissions.`, 'error', 5000);
+});
