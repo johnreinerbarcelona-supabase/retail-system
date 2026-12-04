@@ -49,7 +49,7 @@ const Auth = {
   login(username, password) {
     const users = DB.get('users');
     const user = users.find(
-      u => u.username.toLowerCase() === username.trim().toLowerCase() && u.password_hash === password
+      u => String(u.username || '').toLowerCase() === username.trim().toLowerCase() && u.password_hash === password
     );
     if (!user) return { ok: false, error: 'Invalid username or password.' };
     if (user.status !== 'active') return { ok: false, error: 'This account has been deactivated.' };
@@ -86,6 +86,7 @@ function money(val) {
 
 function toast(msg, type = 'success', duration = 3200) {
   const container = document.getElementById('toast-container');
+  if (!container) return;
   const el = document.createElement('div');
   el.className = `toast toast-${type}`;
   el.textContent = msg;
@@ -417,7 +418,7 @@ function loadDashboard() {
   const pending = DB.get('approval_requests').filter(r => r.status === 'pending');
 
   const todayStr = new Date().toISOString().slice(0, 10);
-  const todaySales = sales.filter(s => s.sale_date.slice(0, 10) === todayStr);
+  const todaySales = sales.filter(s => String(s.sale_date || '').slice(0, 10) === todayStr);
   const todayRev = todaySales.reduce((a, b) => a + Number(b.total_amount), 0);
   const totalRev = sales.reduce((a, b) => a + Number(b.total_amount), 0);
 
@@ -474,7 +475,7 @@ function renderDashboardChart(sales) {
     d.setDate(d.getDate() - i);
     const key = d.toISOString().slice(0, 10);
     const label = d.toLocaleDateString('en-PH', { weekday: 'short' });
-    const val = sales.filter(s => s.sale_date.slice(0, 10) === key).reduce((a, b) => a + Number(b.total_amount), 0);
+    const val = sales.filter(s => String(s.sale_date || '').slice(0, 10) === key).reduce((a, b) => a + Number(b.total_amount), 0);
     days.push({ label, val });
   }
   const maxVal = Math.max(...days.map(d => d.val), 100);
@@ -509,7 +510,7 @@ function loadPOS() {
   if (user.role === 'Cashier') {
     banner.classList.remove('d-none');
     const todayStr = new Date().toISOString().slice(0, 10);
-    const myToday = DB.get('sales').filter(s => Number(s.user_id) === Number(user.id) && s.sale_date.slice(0, 10) === todayStr);
+    const myToday = DB.get('sales').filter(s => Number(s.user_id) === Number(user.id) && String(s.sale_date || '').slice(0, 10) === todayStr);
     const myTotal = myToday.reduce((a, b) => a + Number(b.total_amount), 0);
     document.getElementById('cashier-shift-info').textContent = `Logged in as ${user.full_name} — Ready for checkout`;
     document.getElementById('cashier-shift-metrics').innerHTML = `
@@ -536,7 +537,7 @@ function filterPOSProducts() {
   const inventory = DB.get('inventory');
 
   const filtered = products.filter(p => {
-    const matchQ = !q || p.product_name.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q);
+    const matchQ = !q || p.product_name.toLowerCase().includes(q) || String(p.barcode || '').toLowerCase().includes(q);
     const matchC = !cat || p.category === cat;
     return matchQ && matchC;
   });
@@ -597,7 +598,7 @@ function simulateRandomScan() {
 }
 
 function processBarcodeScan(code) {
-  const prod = DB.get('products').find(p => p.status === 'active' && p.barcode === code);
+  const prod = DB.get('products').find(p => p.status === 'active' && String(p.barcode) === code);
   const fb = document.getElementById('scanner-last-read');
   if (!prod) {
     if (fb) {
@@ -873,14 +874,6 @@ function showReceiptModal(sale, items) {
   document.getElementById('receipt-content').innerHTML = `
     <div class="receipt-paper">
       <div class="receipt-center">
-        <svg viewBox="0 0 56 56" width="38" height="38" fill="none" xmlns="http://www.w3.org/2000/svg" style="margin-bottom:4px">
-          <rect width="56" height="56" rx="12" fill="#1e3a8a"/>
-          <path d="M28 11L43 19.5V36.5L28 45L13 36.5V19.5L28 11Z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
-          <path d="M13 19.5L28 28L43 19.5" stroke="#fff" stroke-width="2"/>
-          <path d="M28 28V45" stroke="#fff" stroke-width="2"/>
-          <path d="M18 33L23 29.5L28 32L37 24" stroke="#34d399" stroke-width="2.6" stroke-linecap="round"/>
-          <circle cx="37" cy="24" r="2.5" fill="#f59e0b"/>
-        </svg>
         <div style="font-weight:800;font-size:1.05rem">RETAILPRO STORE</div>
         <div>Official Sales Receipt</div>
       </div>
@@ -1150,7 +1143,7 @@ function renderInventoryTable() {
   `;
 
   const filtered = activeRows.filter(({ inv, prod }) => {
-    const matchQ = !search || prod.product_name.toLowerCase().includes(search) || prod.barcode.toLowerCase().includes(search);
+    const matchQ = !search || prod.product_name.toLowerCase().includes(search) || String(prod.barcode || '').toLowerCase().includes(search);
     const isAlert = Number(inv.quantity_in_stock) <= Number(inv.reorder_point);
     const matchS = statusFilter === 'all' || (statusFilter === 'alert' ? isAlert : !isAlert);
     return matchQ && matchS;
@@ -1283,7 +1276,7 @@ function renderProductsTable() {
   const suppliers = DB.get('suppliers');
 
   const filtered = products.filter(p => {
-    const matchQ = !search || p.product_name.toLowerCase().includes(search) || p.barcode.toLowerCase().includes(search);
+    const matchQ = !search || p.product_name.toLowerCase().includes(search) || String(p.barcode || '').toLowerCase().includes(search);
     const matchS = statusFilter === 'all' || p.status === statusFilter;
     return matchQ && matchS;
   });
@@ -1716,7 +1709,7 @@ function getFilteredSales(period) {
   const now = new Date();
   return sales.filter(s => {
     const d = new Date(s.sale_date);
-    if (period === 'today') return s.sale_date.slice(0, 10) === now.toISOString().slice(0, 10);
+    if (period === 'today') return String(s.sale_date || '').slice(0, 10) === now.toISOString().slice(0, 10);
     if (period === '7days') return (now - d) <= 7 * 86400000;
     if (period === '30days') return (now - d) <= 30 * 86400000;
     return true;
@@ -1905,7 +1898,7 @@ function renderProfileHub() {
   } else if (State.profileTab === 'products') {
     addBtn.textContent = '+ Add Product';
     thead.innerHTML = '<tr><th>Product</th><th>Category</th><th>Price</th><th>Status</th><th>Actions</th></tr>';
-    const rows = DB.get('products').filter(p => !q || p.product_name.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q));
+    const rows = DB.get('products').filter(p => !q || p.product_name.toLowerCase().includes(q) || String(p.barcode || '').toLowerCase().includes(q));
     tbody.innerHTML = rows.map(p => `<tr>
       <td>
         <div class="prod-cell">
