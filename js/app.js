@@ -1,8 +1,7 @@
 /**
  * RetailPro Application Logic
  * Role-based UIs (Administrator, Cashier, Staff), ROP Forecasting,
- * Admin Approval Queue, Full CRUD (with Soft-Delete/Restore/Delete),
- * SVG Charts, & Two-Way Supabase Realtime Sync.
+ * Admin Approval Queue, Full CRUD (with Soft-Delete/Restore/Delete), & SVG Charts.
  */
 
 const State = {
@@ -16,7 +15,7 @@ const State = {
   tempProfileAvatar: '',
   getUser() {
     const users = DB.get('users');
-    return users.find(u => Number(u.id) === Number(this.currentUserId)) || null;
+    return users.find(u => u.id === this.currentUserId) || null;
   }
 };
 
@@ -46,24 +45,7 @@ const NAV_ICONS = {
 };
 
 const Auth = {
-  login(username, password) {
-    const users = DB.get('users');
-    const user = users.find(
-      u => String(u.username || '').toLowerCase() === username.trim().toLowerCase() && u.password_hash === password
-    );
-    if (!user) return { ok: false, error: 'Invalid username or password.' };
-    if (user.status !== 'active') return { ok: false, error: 'This account has been deactivated.' };
-    State.currentUserId = Number(user.id);
-    sessionStorage.setItem('retailpro_session_uid', String(user.id));
-    return { ok: true, user };
-  },
-  logout() {
-    State.currentUserId = null;
-    State.cart = [];
-    sessionStorage.removeItem('retailpro_session_uid');
-    document.body.className = '';
-    showLogin();
-  },
+  logout() { home(); },
   can(pageId) {
     const user = State.getUser();
     if (!user) return false;
@@ -86,7 +68,6 @@ function money(val) {
 
 function toast(msg, type = 'success', duration = 3200) {
   const container = document.getElementById('toast-container');
-  if (!container) return;
   const el = document.createElement('div');
   el.className = `toast toast-${type}`;
   el.textContent = msg;
@@ -155,7 +136,7 @@ function clearUploadedImage(target) {
   setUploadedImagePreview(target, '');
 }
 
-async function logAudit(action, entityType, entityId, details) {
+function logAudit(action, entityType, entityId, details) {
   const user = State.getUser();
   const logs = DB.get('audit_logs');
   logs.unshift({
@@ -168,7 +149,7 @@ async function logAudit(action, entityType, entityId, details) {
     details,
     created_at: new Date().toISOString()
   });
-  await DB.set('audit_logs', logs.slice(0, 200));
+  DB.set('audit_logs', logs.slice(0, 200));
 }
 
 // ========= ROP ENGINE =========
@@ -181,48 +162,31 @@ const ROP = {
     const products = DB.get('products');
     const suppliers = DB.get('suppliers');
     const alerts = [];
+    let changed = false;
 
     inventory.forEach(inv => {
-      const product = products.find(p => Number(p.id) === Number(inv.product_id));
+      const product = products.find(p => p.id === inv.product_id);
       if (!product || product.status !== 'active') return;
-      const supplier = suppliers.find(s => Number(s.id) === Number(product.supplier_id));
+      const supplier = suppliers.find(s => s.id === product.supplier_id);
       const leadTime = supplier ? Number(supplier.lead_time_days) : 5;
-      const rop = Number(inv.reorder_point) || this.calculate(product.avg_daily_demand, leadTime, inv.safety_stock);
-      if (Number(inv.quantity_in_stock) <= rop) {
+      const rop = this.calculate(product.avg_daily_demand, leadTime, inv.safety_stock);
+      if (inv.reorder_point !== rop) {
+        inv.reorder_point = rop;
+        changed = true;
+      }
+      if (inv.quantity_in_stock <= rop) {
         alerts.push({
           product,
           inventory: inv,
           rop,
           supplier,
           leadTime,
-          severity: Number(inv.quantity_in_stock) === 0
-            ? 'critical'
-            : (Number(inv.quantity_in_stock) <= Number(inv.safety_stock) ? 'high' : 'medium')
+          severity: inv.quantity_in_stock === 0 ? 'critical' : (inv.quantity_in_stock <= inv.safety_stock ? 'high' : 'medium')
         });
       }
     });
+    if (changed) DB.rows.inventory = inventory;
     return alerts;
-  },
-  async recalculateAll() {
-    const inventory = DB.get('inventory');
-    const products = DB.get('products');
-    const suppliers = DB.get('suppliers');
-    let changed = false;
-
-    inventory.forEach(inv => {
-      const product = products.find(p => Number(p.id) === Number(inv.product_id));
-      if (!product) return;
-      const supplier = suppliers.find(s => Number(s.id) === Number(product.supplier_id));
-      const leadTime = supplier ? Number(supplier.lead_time_days) : 5;
-      const rop = this.calculate(product.avg_daily_demand, leadTime, inv.safety_stock);
-      if (Number(inv.reorder_point) !== rop) {
-        inv.reorder_point = rop;
-        changed = true;
-      }
-    });
-    if (changed) {
-      await DB.set('inventory', inventory);
-    }
   }
 };
 
@@ -230,21 +194,6 @@ const ROP = {
 function fillDemo(u, p) {
   document.getElementById('login-username').value = u;
   document.getElementById('login-password').value = p;
-}
-
-function handleLogin(e) {
-  e.preventDefault();
-  const u = document.getElementById('login-username').value;
-  const p = document.getElementById('login-password').value;
-  const errEl = document.getElementById('login-error');
-  const res = Auth.login(u, p);
-  if (!res.ok) {
-    errEl.textContent = res.error;
-    errEl.classList.remove('d-none');
-    return;
-  }
-  errEl.classList.add('d-none');
-  showApp();
 }
 
 function showLogin() {
@@ -418,7 +367,7 @@ function loadDashboard() {
   const pending = DB.get('approval_requests').filter(r => r.status === 'pending');
 
   const todayStr = new Date().toISOString().slice(0, 10);
-  const todaySales = sales.filter(s => String(s.sale_date || '').slice(0, 10) === todayStr);
+  const todaySales = sales.filter(s => s.sale_date.slice(0, 10) === todayStr);
   const todayRev = todaySales.reduce((a, b) => a + Number(b.total_amount), 0);
   const totalRev = sales.reduce((a, b) => a + Number(b.total_amount), 0);
 
@@ -457,7 +406,7 @@ function loadDashboard() {
 
   const users = DB.get('users');
   document.getElementById('dashboard-recent-sales').innerHTML = sales.slice().reverse().slice(0, 5).map(s => {
-    const u = users.find(x => Number(x.id) === Number(s.user_id));
+    const u = users.find(x => x.id === s.user_id);
     return `<tr>
       <td><strong>${esc(s.receipt_no)}</strong></td>
       <td>${esc(u?.full_name || 'Cashier')}</td>
@@ -475,7 +424,7 @@ function renderDashboardChart(sales) {
     d.setDate(d.getDate() - i);
     const key = d.toISOString().slice(0, 10);
     const label = d.toLocaleDateString('en-PH', { weekday: 'short' });
-    const val = sales.filter(s => String(s.sale_date || '').slice(0, 10) === key).reduce((a, b) => a + Number(b.total_amount), 0);
+    const val = sales.filter(s => s.sale_date.slice(0, 10) === key).reduce((a, b) => a + Number(b.total_amount), 0);
     days.push({ label, val });
   }
   const maxVal = Math.max(...days.map(d => d.val), 100);
@@ -510,7 +459,7 @@ function loadPOS() {
   if (user.role === 'Cashier') {
     banner.classList.remove('d-none');
     const todayStr = new Date().toISOString().slice(0, 10);
-    const myToday = DB.get('sales').filter(s => Number(s.user_id) === Number(user.id) && String(s.sale_date || '').slice(0, 10) === todayStr);
+    const myToday = DB.get('sales').filter(s => s.user_id === user.id && s.sale_date.slice(0, 10) === todayStr);
     const myTotal = myToday.reduce((a, b) => a + Number(b.total_amount), 0);
     document.getElementById('cashier-shift-info').textContent = `Logged in as ${user.full_name} — Ready for checkout`;
     document.getElementById('cashier-shift-metrics').innerHTML = `
@@ -537,15 +486,15 @@ function filterPOSProducts() {
   const inventory = DB.get('inventory');
 
   const filtered = products.filter(p => {
-    const matchQ = !q || p.product_name.toLowerCase().includes(q) || String(p.barcode || '').toLowerCase().includes(q);
+    const matchQ = !q || p.product_name.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q);
     const matchC = !cat || p.category === cat;
     return matchQ && matchC;
   });
 
   document.getElementById('pos-product-grid').innerHTML = filtered.length
     ? filtered.map(p => {
-      const inv = inventory.find(i => Number(i.product_id) === Number(p.id));
-      const stock = inv ? Number(inv.quantity_in_stock) : 0;
+      const inv = inventory.find(i => i.product_id === p.id);
+      const stock = inv ? inv.quantity_in_stock : 0;
       return `<div class="pos-item-card ${stock <= 0 ? 'out' : ''}" onclick="${stock > 0 ? `addToCart(${p.id})` : ''}">
         ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.product_name)}" class="pos-prod-img" />` : ''}
         <div class="pos-cat-tag">${esc(p.category)}</div>
@@ -587,8 +536,8 @@ function scanEnteredBarcode() {
 function simulateRandomScan() {
   const inv = DB.get('inventory');
   const available = DB.get('products').filter(p => {
-    const row = inv.find(i => Number(i.product_id) === Number(p.id));
-    return p.status === 'active' && row && Number(row.quantity_in_stock) > 0;
+    const row = inv.find(i => i.product_id === p.id);
+    return p.status === 'active' && row && row.quantity_in_stock > 0;
   });
   if (!available.length) { toast('No in-stock products to scan.', 'warning'); return; }
   const pick = available[Math.floor(Math.random() * available.length)];
@@ -598,7 +547,7 @@ function simulateRandomScan() {
 }
 
 function processBarcodeScan(code) {
-  const prod = DB.get('products').find(p => p.status === 'active' && String(p.barcode) === code);
+  const prod = DB.get('products').find(p => p.status === 'active' && p.barcode === code);
   const fb = document.getElementById('scanner-last-read');
   if (!prod) {
     if (fb) {
@@ -715,29 +664,29 @@ function applyCalcToTendered() {
 }
 
 function addToCart(productId) {
-  const prod = DB.get('products').find(p => Number(p.id) === Number(productId));
-  const inv = DB.get('inventory').find(i => Number(i.product_id) === Number(productId));
-  const avail = inv ? Number(inv.quantity_in_stock) : 0;
+  const prod = DB.get('products').find(p => p.id === productId);
+  const inv = DB.get('inventory').find(i => i.product_id === productId);
+  const avail = inv ? inv.quantity_in_stock : 0;
   if (!prod || avail <= 0) { toast('Product is out of stock.', 'error'); return; }
 
-  const existing = State.cart.find(c => Number(c.product_id) === Number(productId));
+  const existing = State.cart.find(c => c.product_id === productId);
   if (existing) {
     if (existing.quantity + 1 > avail) { toast(`Only ${avail} units available.`, 'warning'); return; }
     existing.quantity += 1;
   } else {
-    State.cart.push({ product_id: Number(prod.id), product_name: prod.product_name, unit_price: Number(prod.unit_price), quantity: 1 });
+    State.cart.push({ product_id: prod.id, product_name: prod.product_name, unit_price: Number(prod.unit_price), quantity: 1 });
   }
   renderCart();
 }
 
 function updateCartQty(productId, delta) {
-  const item = State.cart.find(c => Number(c.product_id) === Number(productId));
+  const item = State.cart.find(c => c.product_id === productId);
   if (!item) return;
-  const inv = DB.get('inventory').find(i => Number(i.product_id) === Number(productId));
-  const avail = inv ? Number(inv.quantity_in_stock) : 0;
+  const inv = DB.get('inventory').find(i => i.product_id === productId);
+  const avail = inv ? inv.quantity_in_stock : 0;
   const next = item.quantity + delta;
   if (next <= 0) {
-    State.cart = State.cart.filter(c => Number(c.product_id) !== Number(productId));
+    State.cart = State.cart.filter(c => c.product_id !== productId);
   } else if (next > avail) {
     toast(`Only ${avail} units available.`, 'warning');
     return;
@@ -747,7 +696,8 @@ function updateCartQty(productId, delta) {
   renderCart();
 }
 
-function clearCart() {
+async function clearCart() {
+  if (!await DB.flush()) return;
   State.cart = [];
   document.getElementById('pos-tendered').value = '';
   renderCart();
@@ -815,15 +765,15 @@ async function completeSale() {
 
   const inventory = DB.get('inventory');
   for (const item of State.cart) {
-    const inv = inventory.find(i => Number(i.product_id) === Number(item.product_id));
-    if (!inv || Number(inv.quantity_in_stock) < Number(item.quantity)) {
+    const inv = inventory.find(i => i.product_id === item.product_id);
+    if (!inv || inv.quantity_in_stock < item.quantity) {
       toast(`Insufficient stock for ${item.product_name}.`, 'error');
       return;
     }
-    inv.quantity_in_stock = Number(inv.quantity_in_stock) - Number(item.quantity);
+    inv.quantity_in_stock -= item.quantity;
     inv.last_updated = new Date().toISOString();
   }
-  await DB.set('inventory', inventory);
+  DB.set('inventory', inventory);
 
   const user = State.getUser();
   const saleId = DB.nextId('sales');
@@ -840,13 +790,12 @@ async function completeSale() {
   };
   const sales = DB.get('sales');
   sales.push(sale);
-  await DB.set('sales', sales);
+  DB.set('sales', sales);
 
   const saleItems = DB.get('sale_items');
-  let nextSaleItemId = DB.nextId('sale_items');
-  const soldCopy = State.cart.map(c => {
+  const soldCopy = State.cart.map((c,index) => {
     const row = {
-      id: nextSaleItemId++,
+      id: DB.nextId('sale_items') + index,
       sale_id: saleId,
       product_id: c.product_id,
       product_name: c.product_name,
@@ -857,9 +806,10 @@ async function completeSale() {
     saleItems.push(row);
     return row;
   });
-  await DB.set('sale_items', saleItems);
+  DB.set('sale_items', saleItems);
 
-  await logAudit('POS_SALE', 'sale', saleId, `Completed ${receiptNo} (${money(total)})`);
+  logAudit('POS_SALE', 'sale', saleId, `Completed ${receiptNo} (${money(total)})`);
+  if (!await DB.flush()) return;
   State.cart = [];
   document.getElementById('pos-tendered').value = '';
   loadPOS();
@@ -870,10 +820,18 @@ async function completeSale() {
 
 function showReceiptModal(sale, items) {
   const users = DB.get('users');
-  const cashier = users.find(u => Number(u.id) === Number(sale.user_id))?.full_name || 'Cashier';
+  const cashier = users.find(u => u.id === sale.user_id)?.full_name || 'Cashier';
   document.getElementById('receipt-content').innerHTML = `
     <div class="receipt-paper">
       <div class="receipt-center">
+        <svg viewBox="0 0 56 56" width="38" height="38" fill="none" xmlns="http://www.w3.org/2000/svg" style="margin-bottom:4px">
+          <rect width="56" height="56" rx="12" fill="#1e3a8a"/>
+          <path d="M28 11L43 19.5V36.5L28 45L13 36.5V19.5L28 11Z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M13 19.5L28 28L43 19.5" stroke="#fff" stroke-width="2"/>
+          <path d="M28 28V45" stroke="#fff" stroke-width="2"/>
+          <path d="M18 33L23 29.5L28 32L37 24" stroke="#34d399" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="37" cy="24" r="2.5" fill="#f59e0b"/>
+        </svg>
         <div style="font-weight:800;font-size:1.05rem">RETAILPRO STORE</div>
         <div>Official Sales Receipt</div>
       </div>
@@ -900,7 +858,7 @@ function showReceiptModal(sale, items) {
 }
 
 // ========= APPROVAL WORKFLOW =========
-async function submitApprovalRequest(entityType, actionType, targetId, summary, payload, previousData = null) {
+function submitApprovalRequest(entityType, actionType, targetId, summary, payload, previousData = null) {
   const user = State.getUser();
   const reqs = DB.get('approval_requests');
   const req = {
@@ -922,8 +880,8 @@ async function submitApprovalRequest(entityType, actionType, targetId, summary, 
     reviewed_at: null
   };
   reqs.unshift(req);
-  await DB.set('approval_requests', reqs);
-  await logAudit('REQUEST_SUBMITTED', entityType, targetId, summary);
+  DB.set('approval_requests', reqs);
+  logAudit('REQUEST_SUBMITTED', entityType, targetId, summary);
   updateBadges();
   toast('Submitted to Pending Approvals for Admin review.', 'warning');
 }
@@ -937,7 +895,7 @@ function renderPendingTable() {
   const user = State.getUser();
   let reqs = DB.get('approval_requests');
   if (!isAdmin()) {
-    reqs = reqs.filter(r => Number(r.requested_by) === Number(user.id));
+    reqs = reqs.filter(r => r.requested_by === user.id);
   }
 
   const pendCount = reqs.filter(r => r.status === 'pending').length;
@@ -972,7 +930,7 @@ function renderPendingTable() {
 }
 
 function openReviewModal(reqId) {
-  const req = DB.get('approval_requests').find(r => Number(r.id) === Number(reqId));
+  const req = DB.get('approval_requests').find(r => r.id === reqId);
   if (!req) return;
   document.getElementById('review-req-id').value = req.id;
   document.getElementById('review-note').value = '';
@@ -986,16 +944,16 @@ function openReviewModal(reqId) {
   openModal('modal-review');
 }
 
-async function processReview(decision) {
+function processReview(decision) {
   if (!isAdmin()) return;
   const reqId = Number(document.getElementById('review-req-id').value);
   const note = document.getElementById('review-note').value.trim();
   const reqs = DB.get('approval_requests');
-  const req = reqs.find(r => Number(r.id) === reqId);
+  const req = reqs.find(r => r.id === reqId);
   if (!req || req.status !== 'pending') return;
 
   if (decision === 'approved') {
-    await applyApprovedRequest(req);
+    if (req.payload?.movement && req.entity_type === "inventory") { if (!moveBoxes(req.payload)) return; } else applyApprovedRequest(req);
   }
 
   const admin = State.getUser();
@@ -1004,9 +962,9 @@ async function processReview(decision) {
   req.reviewed_by_name = admin.full_name;
   req.review_note = note;
   req.reviewed_at = new Date().toISOString();
-  await DB.set('approval_requests', reqs);
+  DB.set('approval_requests', reqs);
 
-  await logAudit(`REQUEST_${decision.toUpperCase()}`, req.entity_type, req.target_id, req.summary);
+  logAudit(`REQUEST_${decision.toUpperCase()}`, req.entity_type, req.target_id, req.summary);
   closeModal('modal-review');
   updateBadges();
   if (State.currentPage === 'pending') renderPendingTable();
@@ -1014,7 +972,7 @@ async function processReview(decision) {
   toast(`Request #${req.id} ${decision}.`, decision === 'approved' ? 'success' : 'warning');
 }
 
-async function applyApprovedRequest(req) {
+function applyApprovedRequest(req) {
   const p = req.payload;
   if (req.entity_type === 'product') {
     const products = DB.get('products');
@@ -1033,7 +991,7 @@ async function applyApprovedRequest(req) {
         image_url: p.image_url || '',
         status: 'active'
       });
-      const sup = DB.get('suppliers').find(s => Number(s.id) === Number(p.supplier_id));
+      const sup = DB.get('suppliers').find(s => s.id === Number(p.supplier_id));
       const rop = ROP.calculate(p.avg_daily_demand, sup?.lead_time_days || 5, p.safety_stock || 10);
       inventory.push({
         id: DB.nextId('inventory'),
@@ -1043,51 +1001,51 @@ async function applyApprovedRequest(req) {
         reorder_point: rop,
         last_updated: new Date().toISOString()
       });
-      await DB.set('products', products);
-      await DB.set('inventory', inventory);
+      DB.set('products', products);
+      DB.set('inventory', inventory);
     } else if (req.action_type === 'update') {
-      const idx = products.findIndex(x => Number(x.id) === Number(req.target_id));
+      const idx = products.findIndex(x => x.id === Number(req.target_id));
       if (idx !== -1) products[idx] = { ...products[idx], ...p };
-      await DB.set('products', products);
+      DB.set('products', products);
     } else if (req.action_type === 'deactivate' || req.action_type === 'restore') {
-      const idx = products.findIndex(x => Number(x.id) === Number(req.target_id));
+      const idx = products.findIndex(x => x.id === Number(req.target_id));
       if (idx !== -1) products[idx].status = req.action_type === 'restore' ? 'active' : 'inactive';
-      await DB.set('products', products);
+      DB.set('products', products);
     } else if (req.action_type === 'delete') {
-      await DB.set('products', products.filter(x => Number(x.id) !== Number(req.target_id)));
-      await DB.set('inventory', inventory.filter(i => Number(i.product_id) !== Number(req.target_id)));
+      DB.set('products', products.filter(x => x.id !== Number(req.target_id)));
+      DB.set('inventory', inventory.filter(i => i.product_id !== Number(req.target_id)));
     }
   } else if (req.entity_type === 'supplier') {
     const suppliers = DB.get('suppliers');
     if (req.action_type === 'create') {
       suppliers.push({ id: DB.nextId('suppliers'), ...p, status: 'active' });
-      await DB.set('suppliers', suppliers);
+      DB.set('suppliers', suppliers);
     } else if (req.action_type === 'update') {
-      const idx = suppliers.findIndex(x => Number(x.id) === Number(req.target_id));
+      const idx = suppliers.findIndex(x => x.id === Number(req.target_id));
       if (idx !== -1) suppliers[idx] = { ...suppliers[idx], ...p };
-      await DB.set('suppliers', suppliers);
+      DB.set('suppliers', suppliers);
     } else if (req.action_type === 'deactivate' || req.action_type === 'restore') {
-      const idx = suppliers.findIndex(x => Number(x.id) === Number(req.target_id));
+      const idx = suppliers.findIndex(x => x.id === Number(req.target_id));
       if (idx !== -1) suppliers[idx].status = req.action_type === 'restore' ? 'active' : 'inactive';
-      await DB.set('suppliers', suppliers);
+      DB.set('suppliers', suppliers);
     } else if (req.action_type === 'delete') {
-      await DB.set('suppliers', suppliers.filter(x => Number(x.id) !== Number(req.target_id)));
+      DB.set('suppliers', suppliers.filter(x => x.id !== Number(req.target_id)));
     }
   } else if (req.entity_type === 'inventory') {
     const inventory = DB.get('inventory');
-    const inv = inventory.find(i => Number(i.id) === Number(p.inv_id));
+    const inv = inventory.find(i => i.id === Number(p.inv_id));
     if (inv) {
       if (req.action_type === 'stock_in') {
-        inv.quantity_in_stock = Number(inv.quantity_in_stock) + Number(p.add_qty);
+        inv.quantity_in_stock += Number(p.add_qty);
       } else if (req.action_type === 'stock_adjust') {
         inv.quantity_in_stock = Number(p.new_qty);
         inv.safety_stock = Number(p.new_safety);
       }
       inv.last_updated = new Date().toISOString();
-      await DB.set('inventory', inventory);
+      DB.set('inventory', inventory);
     }
   }
-  await ROP.recalculateAll();
+  ROP.getAlerts();
 }
 
 // ========= INVENTORY =========
@@ -1103,18 +1061,19 @@ function renderInventoryTable() {
   const inventory = DB.get('inventory');
   const products = DB.get('products');
   const suppliers = DB.get('suppliers');
+  ROP.getAlerts();
 
   const activeRows = inventory.map(inv => {
-    const prod = products.find(p => Number(p.id) === Number(inv.product_id));
+    const prod = products.find(p => p.id === inv.product_id);
     if (!prod || prod.status !== 'active') return null;
-    const sup = suppliers.find(s => Number(s.id) === Number(prod.supplier_id));
+    const sup = suppliers.find(s => s.id === prod.supplier_id);
     return { inv, prod, sup };
   }).filter(Boolean);
 
-  const outCount = activeRows.filter(r => Number(r.inv.quantity_in_stock) === 0).length;
-  const lowCount = activeRows.filter(r => Number(r.inv.quantity_in_stock) > 0 && Number(r.inv.quantity_in_stock) <= Number(r.inv.reorder_point)).length;
+  const outCount = activeRows.filter(r => r.inv.quantity_in_stock === 0).length;
+  const lowCount = activeRows.filter(r => r.inv.quantity_in_stock > 0 && r.inv.quantity_in_stock <= r.inv.reorder_point).length;
   const healthyCount = Math.max(0, activeRows.length - outCount - lowCount);
-  const totalUnits = activeRows.reduce((a, r) => a + Number(r.inv.quantity_in_stock), 0);
+  const totalUnits = activeRows.reduce((a, r) => a + r.inv.quantity_in_stock, 0);
 
   const meter = document.getElementById('staff-health-meter');
   if (meter && activeRows.length) {
@@ -1137,27 +1096,28 @@ function renderInventoryTable() {
 
   document.getElementById('inventory-stats').innerHTML = `
     <div class="stat-card"><div class="stat-label">Tracked SKUs</div><div class="stat-value">${activeRows.length}</div></div>
-    <div class="stat-card"><div class="stat-label">Total Stock Units</div><div class="stat-value">${totalUnits}</div></div>
+    <div class="stat-card"><div class="stat-label">Backup units</div><div class="stat-value">${activeRows.reduce((n,r)=>n+reserve(r.inv),0)}</div></div>
+    <div class="stat-card"><div class="stat-label">Web / POS units</div><div class="stat-value">${totalUnits}</div></div>
     <div class="stat-card"><div class="stat-label">Low Stock Alerts</div><div class="stat-value">${lowCount}</div></div>
     <div class="stat-card"><div class="stat-label">Out of Stock</div><div class="stat-value">${outCount}</div></div>
   `;
 
   const filtered = activeRows.filter(({ inv, prod }) => {
-    const matchQ = !search || prod.product_name.toLowerCase().includes(search) || String(prod.barcode || '').toLowerCase().includes(search);
-    const isAlert = Number(inv.quantity_in_stock) <= Number(inv.reorder_point);
+    const matchQ = !search || prod.product_name.toLowerCase().includes(search) || prod.barcode.toLowerCase().includes(search);
+    const isAlert = inv.quantity_in_stock <= inv.reorder_point;
     const matchS = statusFilter === 'all' || (statusFilter === 'alert' ? isAlert : !isAlert);
     return matchQ && matchS;
   });
 
   document.getElementById('inventory-table-body').innerHTML = filtered.map(({ inv, prod, sup }) => {
-    const statusBadge = Number(inv.quantity_in_stock) === 0
+    const statusBadge = inv.quantity_in_stock === 0
       ? '<span class="badge badge-danger">Out of Stock</span>'
-      : (Number(inv.quantity_in_stock) <= Number(inv.reorder_point) ? '<span class="badge badge-warning">Reorder Now</span>' : '<span class="badge badge-success">Healthy</span>');
+      : (inv.quantity_in_stock <= inv.reorder_point ? '<span class="badge badge-warning">Reorder Now</span>' : '<span class="badge badge-success">Healthy</span>');
     return `<tr>
       <td><strong>${esc(prod.product_name)}</strong><br><span style="font-size:0.75rem;color:var(--gray)">${esc(prod.barcode)}</span></td>
       <td>${esc(sup?.supplier_name || 'N/A')} (${sup?.lead_time_days || 5}d)</td>
       <td><strong>${inv.quantity_in_stock}</strong></td>
-      <td>${inv.safety_stock}</td>
+      <td>${inv.box_count||0} × ${inv.units_per_box||0} = ${reserve(inv)}<br><button class="btn btn-sm btn-outline" onclick="openBoxes(${inv.id})">Manage boxes</button></td><td>${inv.quantity_in_stock+reserve(inv)}</td><td>${inv.safety_stock}</td>
       <td><strong>${inv.reorder_point}</strong></td>
       <td>${statusBadge}</td>
       <td>
@@ -1169,8 +1129,8 @@ function renderInventoryTable() {
 }
 
 function openStockIn(invId, productId) {
-  const inv = DB.get('inventory').find(i => Number(i.id) === Number(invId));
-  const prod = DB.get('products').find(p => Number(p.id) === Number(productId));
+  const inv = DB.get('inventory').find(i => i.id === invId);
+  const prod = DB.get('products').find(p => p.id === productId);
   if (!inv || !prod) return;
   document.getElementById('stockin-inv-id').value = inv.id;
   document.getElementById('stockin-product-id').value = prod.id;
@@ -1181,20 +1141,20 @@ function openStockIn(invId, productId) {
   openModal('modal-stock-in');
 }
 
-async function saveStockIn() {
+function saveStockIn() {
   const invId = Number(document.getElementById('stockin-inv-id').value);
   const prodId = Number(document.getElementById('stockin-product-id').value);
   const addQty = Number(document.getElementById('stockin-qty').value);
   const note = document.getElementById('stockin-note').value.trim();
   if (addQty <= 0) { toast('Quantity must be greater than 0.', 'error'); return; }
 
-  const prod = DB.get('products').find(p => Number(p.id) === prodId);
+  const prod = DB.get('products').find(p => p.id === prodId);
   const inventory = DB.get('inventory');
-  const inv = inventory.find(i => Number(i.id) === invId);
+  const inv = inventory.find(i => i.id === invId);
   if (!inv || !prod) return;
 
   if (!isAdmin()) {
-    await submitApprovalRequest(
+    submitApprovalRequest(
       'inventory',
       'stock_in',
       invId,
@@ -1206,10 +1166,10 @@ async function saveStockIn() {
     return;
   }
 
-  inv.quantity_in_stock = Number(inv.quantity_in_stock) + addQty;
+  inv.quantity_in_stock += addQty;
   inv.last_updated = new Date().toISOString();
-  await DB.set('inventory', inventory);
-  await logAudit('STOCK_IN', 'inventory', invId, `Added +${addQty} units to ${prod.product_name}`);
+  DB.set('inventory', inventory);
+  logAudit('STOCK_IN', 'inventory', invId, `Added +${addQty} units to ${prod.product_name}`);
   closeModal('modal-stock-in');
   renderInventoryTable();
   updateBadges();
@@ -1217,8 +1177,8 @@ async function saveStockIn() {
 }
 
 function openAdjust(invId, productId) {
-  const inv = DB.get('inventory').find(i => Number(i.id) === Number(invId));
-  const prod = DB.get('products').find(p => Number(p.id) === Number(productId));
+  const inv = DB.get('inventory').find(i => i.id === invId);
+  const prod = DB.get('products').find(p => p.id === productId);
   if (!inv || !prod) return;
   document.getElementById('adjust-inv-id').value = inv.id;
   document.getElementById('adjust-product-id').value = prod.id;
@@ -1229,20 +1189,20 @@ function openAdjust(invId, productId) {
   openModal('modal-adjust');
 }
 
-async function saveAdjust() {
+function saveAdjust() {
   const invId = Number(document.getElementById('adjust-inv-id').value);
   const prodId = Number(document.getElementById('adjust-product-id').value);
   const newQty = Number(document.getElementById('adjust-qty').value);
   const newSafety = Number(document.getElementById('adjust-safety').value);
   const reason = document.getElementById('adjust-reason').value.trim();
 
-  const prod = DB.get('products').find(p => Number(p.id) === prodId);
+  const prod = DB.get('products').find(p => p.id === prodId);
   const inventory = DB.get('inventory');
-  const inv = inventory.find(i => Number(i.id) === invId);
+  const inv = inventory.find(i => i.id === invId);
   if (!inv || !prod) return;
 
   if (!isAdmin()) {
-    await submitApprovalRequest(
+    submitApprovalRequest(
       'inventory',
       'stock_adjust',
       invId,
@@ -1257,9 +1217,8 @@ async function saveAdjust() {
   inv.quantity_in_stock = newQty;
   inv.safety_stock = newSafety;
   inv.last_updated = new Date().toISOString();
-  await DB.set('inventory', inventory);
-  await ROP.recalculateAll();
-  await logAudit('STOCK_ADJUST', 'inventory', invId, `Adjusted ${prod.product_name} to ${newQty} units`);
+  DB.set('inventory', inventory);
+  logAudit('STOCK_ADJUST', 'inventory', invId, `Adjusted ${prod.product_name} to ${newQty} units`);
   closeModal('modal-adjust');
   renderInventoryTable();
   updateBadges();
@@ -1276,13 +1235,13 @@ function renderProductsTable() {
   const suppliers = DB.get('suppliers');
 
   const filtered = products.filter(p => {
-    const matchQ = !search || p.product_name.toLowerCase().includes(search) || String(p.barcode || '').toLowerCase().includes(search);
+    const matchQ = !search || p.product_name.toLowerCase().includes(search) || p.barcode.toLowerCase().includes(search);
     const matchS = statusFilter === 'all' || p.status === statusFilter;
     return matchQ && matchS;
   });
 
   document.getElementById('products-table-body').innerHTML = filtered.map(p => {
-    const sup = suppliers.find(s => Number(s.id) === Number(p.supplier_id));
+    const sup = suppliers.find(s => s.id === p.supplier_id);
     const isAct = p.status === 'active';
     return `<tr>
       <td><code>${esc(p.barcode)}</code></td>
@@ -1311,7 +1270,7 @@ function renderProductsTable() {
 function populateSupplierDropdown(selectId, selectedId = null) {
   const sups = DB.get('suppliers').filter(s => s.status === 'active');
   const sel = document.getElementById(selectId);
-  sel.innerHTML = sups.map(s => `<option value="${s.id}" ${Number(s.id) === Number(selectedId) ? 'selected' : ''}>${esc(s.supplier_name)}</option>`).join('');
+  sel.innerHTML = sups.map(s => `<option value="${s.id}" ${s.id === selectedId ? 'selected' : ''}>${esc(s.supplier_name)}</option>`).join('');
 }
 
 function openAddProduct() {
@@ -1331,7 +1290,7 @@ function openAddProduct() {
 }
 
 function editProduct(id) {
-  const p = DB.get('products').find(x => Number(x.id) === Number(id));
+  const p = DB.get('products').find(x => x.id === id);
   if (!p) return;
   document.getElementById('modal-product-title').textContent = 'Edit Product';
   document.getElementById('prod-id').value = p.id;
@@ -1347,7 +1306,7 @@ function editProduct(id) {
   openModal('modal-product');
 }
 
-async function saveProduct() {
+function saveProduct() {
   const id = document.getElementById('prod-id').value;
   const payload = {
     barcode: document.getElementById('prod-barcode').value.trim(),
@@ -1366,12 +1325,12 @@ async function saveProduct() {
 
   if (!isAdmin()) {
     if (id) {
-      const prev = DB.get('products').find(x => Number(x.id) === Number(id));
-      await submitApprovalRequest('product', 'update', Number(id), `Update product: ${payload.product_name}`, payload, prev);
+      const prev = DB.get('products').find(x => x.id === Number(id));
+      submitApprovalRequest('product', 'update', Number(id), `Update product: ${payload.product_name}`, payload, prev);
     } else {
       payload.initial_stock = Number(document.getElementById('prod-init-stock').value || 0);
       payload.safety_stock = Number(document.getElementById('prod-safety').value || 10);
-      await submitApprovalRequest('product', 'create', null, `Add new product: ${payload.product_name} (${money(payload.unit_price)})`, payload);
+      submitApprovalRequest('product', 'create', null, `Add new product: ${payload.product_name} (${money(payload.unit_price)})`, payload);
     }
     closeModal('modal-product');
     return;
@@ -1379,32 +1338,24 @@ async function saveProduct() {
 
   const products = DB.get('products');
   if (id) {
-    const idx = products.findIndex(x => Number(x.id) === Number(id));
+    const idx = products.findIndex(x => x.id === Number(id));
     if (idx !== -1) products[idx] = { ...products[idx], ...payload };
-    await DB.set('products', products);
-    await ROP.recalculateAll();
-    await logAudit('PRODUCT_UPDATE', 'product', id, `Updated ${payload.product_name}`);
+    DB.set('products', products);
+    logAudit('PRODUCT_UPDATE', 'product', id, `Updated ${payload.product_name}`);
     toast('Product updated.');
   } else {
     const newId = DB.nextId('products');
     products.push({ id: newId, ...payload, status: 'active' });
-    await DB.set('products', products);
+    DB.set('products', products);
 
     const initStock = Number(document.getElementById('prod-init-stock').value || 0);
     const safety = Number(document.getElementById('prod-safety').value || 10);
-    const sup = DB.get('suppliers').find(s => Number(s.id) === Number(payload.supplier_id));
+    const sup = DB.get('suppliers').find(s => s.id === payload.supplier_id);
     const rop = ROP.calculate(payload.avg_daily_demand, sup?.lead_time_days || 5, safety);
     const inventory = DB.get('inventory');
-    inventory.push({
-      id: DB.nextId('inventory'),
-      product_id: newId,
-      quantity_in_stock: initStock,
-      safety_stock: safety,
-      reorder_point: rop,
-      last_updated: new Date().toISOString()
-    });
-    await DB.set('inventory', inventory);
-    await logAudit('PRODUCT_CREATE', 'product', newId, `Created ${payload.product_name}`);
+    inventory.push({ id: DB.nextId('inventory'), product_id: newId, quantity_in_stock: initStock, safety_stock: safety, reorder_point: rop, last_updated: new Date().toISOString() });
+    DB.set('inventory', inventory);
+    logAudit('PRODUCT_CREATE', 'product', newId, `Created ${payload.product_name}`);
     toast('Product added.');
   }
   closeModal('modal-product');
@@ -1413,35 +1364,35 @@ async function saveProduct() {
   updateBadges();
 }
 
-async function toggleProductStatus(id, nextStatus) {
+function toggleProductStatus(id, nextStatus) {
   const products = DB.get('products');
-  const prod = products.find(p => Number(p.id) === Number(id));
+  const prod = products.find(p => p.id === id);
   if (!prod) return;
   const action = nextStatus === 'active' ? 'restore' : 'deactivate';
   if (!isAdmin()) {
-    await submitApprovalRequest('product', action, id, `${action === 'restore' ? 'Restore' : 'Archive'} product: ${prod.product_name}`, { status: nextStatus });
+    submitApprovalRequest('product', action, id, `${action === 'restore' ? 'Restore' : 'Archive'} product: ${prod.product_name}`, { status: nextStatus });
     return;
   }
   prod.status = nextStatus;
-  await DB.set('products', products);
-  await logAudit(`PRODUCT_${action.toUpperCase()}`, 'product', id, prod.product_name);
+  DB.set('products', products);
+  logAudit(`PRODUCT_${action.toUpperCase()}`, 'product', id, prod.product_name);
   renderProductsTable();
   if (State.currentPage === 'profile') renderProfileHub();
   updateBadges();
   toast(`Product ${action}d.`);
 }
 
-async function permanentDeleteProduct(id) {
-  const prod = DB.get('products').find(p => Number(p.id) === Number(id));
+function permanentDeleteProduct(id) {
+  const prod = DB.get('products').find(p => p.id === id);
   if (!prod) return;
   if (!window.confirm(`Permanently delete "${prod.product_name}"? This cannot be undone.`)) return;
   if (!isAdmin()) {
-    await submitApprovalRequest('product', 'delete', id, `Permanently delete product: ${prod.product_name}`, { id });
+    submitApprovalRequest('product', 'delete', id, `Permanently delete product: ${prod.product_name}`, { id });
     return;
   }
-  await DB.set('products', DB.get('products').filter(p => Number(p.id) !== Number(id)));
-  await DB.set('inventory', DB.get('inventory').filter(i => Number(i.product_id) !== Number(id)));
-  await logAudit('PRODUCT_DELETE', 'product', id, `Deleted ${prod.product_name}`);
+  DB.set('products', DB.get('products').filter(p => p.id !== id));
+  DB.set('inventory', DB.get('inventory').filter(i => i.product_id !== id));
+  logAudit('PRODUCT_DELETE', 'product', id, `Deleted ${prod.product_name}`);
   renderProductsTable();
   if (State.currentPage === 'profile') renderProfileHub();
   updateBadges();
@@ -1488,7 +1439,7 @@ function openAddSupplier() {
 }
 
 function editSupplier(id) {
-  const s = DB.get('suppliers').find(x => Number(x.id) === Number(id));
+  const s = DB.get('suppliers').find(x => x.id === id);
   if (!s) return;
   document.getElementById('modal-supplier-title').textContent = 'Edit Supplier';
   document.getElementById('sup-id').value = s.id;
@@ -1501,7 +1452,7 @@ function editSupplier(id) {
   openModal('modal-supplier');
 }
 
-async function saveSupplier() {
+function saveSupplier() {
   const id = document.getElementById('sup-id').value;
   const payload = {
     supplier_name: document.getElementById('sup-name').value.trim(),
@@ -1515,10 +1466,10 @@ async function saveSupplier() {
 
   if (!isAdmin()) {
     if (id) {
-      const prev = DB.get('suppliers').find(x => Number(x.id) === Number(id));
-      await submitApprovalRequest('supplier', 'update', Number(id), `Update supplier: ${payload.supplier_name}`, payload, prev);
+      const prev = DB.get('suppliers').find(x => x.id === Number(id));
+      submitApprovalRequest('supplier', 'update', Number(id), `Update supplier: ${payload.supplier_name}`, payload, prev);
     } else {
-      await submitApprovalRequest('supplier', 'create', null, `Add new supplier: ${payload.supplier_name}`, payload);
+      submitApprovalRequest('supplier', 'create', null, `Add new supplier: ${payload.supplier_name}`, payload);
     }
     closeModal('modal-supplier');
     return;
@@ -1526,46 +1477,46 @@ async function saveSupplier() {
 
   const sups = DB.get('suppliers');
   if (id) {
-    const idx = sups.findIndex(x => Number(x.id) === Number(id));
+    const idx = sups.findIndex(x => x.id === Number(id));
     if (idx !== -1) sups[idx] = { ...sups[idx], ...payload };
-    await DB.set('suppliers', sups);
+    DB.set('suppliers', sups);
     toast('Supplier updated.');
   } else {
     sups.push({ id: DB.nextId('suppliers'), ...payload, status: 'active' });
-    await DB.set('suppliers', sups);
+    DB.set('suppliers', sups);
     toast('Supplier added.');
   }
-  await ROP.recalculateAll();
+  ROP.getAlerts();
   closeModal('modal-supplier');
   renderSuppliersTable();
   if (State.currentPage === 'profile') renderProfileHub();
 }
 
-async function toggleSupplierStatus(id, nextStatus) {
+function toggleSupplierStatus(id, nextStatus) {
   const sups = DB.get('suppliers');
-  const sup = sups.find(s => Number(s.id) === Number(id));
+  const sup = sups.find(s => s.id === id);
   if (!sup) return;
   const action = nextStatus === 'active' ? 'restore' : 'deactivate';
   if (!isAdmin()) {
-    await submitApprovalRequest('supplier', action, id, `${action === 'restore' ? 'Restore' : 'Archive'} supplier: ${sup.supplier_name}`, { status: nextStatus });
+    submitApprovalRequest('supplier', action, id, `${action === 'restore' ? 'Restore' : 'Archive'} supplier: ${sup.supplier_name}`, { status: nextStatus });
     return;
   }
   sup.status = nextStatus;
-  await DB.set('suppliers', sups);
+  DB.set('suppliers', sups);
   renderSuppliersTable();
   if (State.currentPage === 'profile') renderProfileHub();
   toast(`Supplier ${action}d.`);
 }
 
-async function permanentDeleteSupplier(id) {
-  const sup = DB.get('suppliers').find(s => Number(s.id) === Number(id));
+function permanentDeleteSupplier(id) {
+  const sup = DB.get('suppliers').find(s => s.id === id);
   if (!sup) return;
   if (!window.confirm(`Permanently delete supplier "${sup.supplier_name}"?`)) return;
   if (!isAdmin()) {
-    await submitApprovalRequest('supplier', 'delete', id, `Permanently delete supplier: ${sup.supplier_name}`, { id });
+    submitApprovalRequest('supplier', 'delete', id, `Permanently delete supplier: ${sup.supplier_name}`, { id });
     return;
   }
-  await DB.set('suppliers', DB.get('suppliers').filter(s => Number(s.id) !== Number(id)));
+  DB.set('suppliers', DB.get('suppliers').filter(s => s.id !== id));
   renderSuppliersTable();
   if (State.currentPage === 'profile') renderProfileHub();
   toast('Supplier permanently deleted.');
@@ -1585,7 +1536,7 @@ function renderStaffTable() {
 
   document.getElementById('staff-table-body').innerHTML = users.map(u => {
     const isAct = u.status === 'active';
-    const isSelf = Number(u.id) === Number(State.currentUserId);
+    const isSelf = u.id === State.currentUserId;
     return `<tr>
       <td>
         <div class="prod-cell">
@@ -1614,11 +1565,11 @@ function openAddStaff() {
   ['staff-id', 'staff-fullname', 'staff-username', 'staff-password', 'staff-email', 'staff-phone'].forEach(id => document.getElementById(id).value = '');
   document.getElementById('staff-role').value = 'Cashier';
   setUploadedImagePreview('staff', '');
-  openModal('modal-staff');
+  company(Number(document.getElementById('staff-id').value)); openModal('modal-staff');
 }
 
 function editStaff(id) {
-  const u = DB.get('users').find(x => Number(x.id) === Number(id));
+  const u = DB.get('users').find(x => x.id === id);
   if (!u) return;
   document.getElementById('modal-staff-title').textContent = 'Edit Staff Member';
   document.getElementById('staff-id').value = u.id;
@@ -1629,14 +1580,16 @@ function editStaff(id) {
   document.getElementById('staff-email').value = u.email;
   document.getElementById('staff-phone').value = u.phone || '';
   setUploadedImagePreview('staff', u.avatar_url || '');
-  openModal('modal-staff');
+  company(Number(document.getElementById('staff-id').value)); openModal('modal-staff');
 }
 
-async function saveStaff() {
+function saveStaff() {
   if (!isAdmin()) { toast('Only Administrator can manage staff.', 'error'); return; }
   const id = document.getElementById('staff-id').value;
   const full_name = document.getElementById('staff-fullname').value.trim();
   const role = document.getElementById('staff-role').value;
+  const supplier_id = role==='Supplier' ? Number(document.getElementById('companyId').value) : null;
+  if(role==='Supplier' && !supplier_id) return toast('Choose an active company','error');
   const username = document.getElementById('staff-username').value.trim();
   const password = document.getElementById('staff-password').value;
   const email = document.getElementById('staff-email').value.trim();
@@ -1646,52 +1599,41 @@ async function saveStaff() {
   if (!full_name || !username || !email) { toast('Name, username, and email are required.', 'error'); return; }
   const users = DB.get('users');
   if (id) {
-    const idx = users.findIndex(u => Number(u.id) === Number(id));
+    const idx = users.findIndex(u => u.id === Number(id));
     if (idx !== -1) {
-      users[idx] = { ...users[idx], full_name, role, username, email, phone, avatar_url };
+      users[idx] = { ...users[idx], full_name, supplier_id, role, username, email, phone, avatar_url };
       if (password) users[idx].password_hash = password;
     }
     toast('Staff updated.');
   } else {
     if (!password) { toast('Password is required for new staff.', 'error'); return; }
-    users.push({
-      id: DB.nextId('users'),
-      username,
-      password_hash: password,
-      full_name,
-      email,
-      phone,
-      role,
-      avatar_url,
-      status: 'active',
-      created_at: new Date().toISOString()
-    });
+    users.push({ id: DB.nextId('users'), username, password_hash: password, full_name, email, phone, supplier_id, role, avatar_url, status: 'active', created_at: new Date().toISOString() });
     toast('Staff added.');
   }
-  await DB.set('users', users);
+  DB.set('users', users);
   closeModal('modal-staff');
   buildSidebar();
   renderStaffTable();
   if (State.currentPage === 'profile') loadProfile();
 }
 
-async function toggleStaffStatus(id, nextStatus) {
-  if (!isAdmin() || Number(id) === Number(State.currentUserId)) return;
+function toggleStaffStatus(id, nextStatus) {
+  if (!isAdmin() || id === State.currentUserId) return;
   const users = DB.get('users');
-  const u = users.find(x => Number(x.id) === Number(id));
+  const u = users.find(x => x.id === id);
   if (!u) return;
   u.status = nextStatus;
-  await DB.set('users', users);
+  DB.set('users', users);
   renderStaffTable();
   if (State.currentPage === 'profile') renderProfileHub();
   toast(`Staff account ${nextStatus === 'active' ? 'restored' : 'deactivated'}.`);
 }
 
-async function permanentDeleteStaff(id) {
-  if (!isAdmin() || Number(id) === Number(State.currentUserId)) return;
-  const u = DB.get('users').find(x => Number(x.id) === Number(id));
+function permanentDeleteStaff(id) {
+  if (!isAdmin() || id === State.currentUserId) return;
+  const u = DB.get('users').find(x => x.id === id);
   if (!u || !window.confirm(`Permanently delete staff "${u.full_name}"?`)) return;
-  await DB.set('users', DB.get('users').filter(x => Number(x.id) !== Number(id)));
+  DB.set('users', DB.get('users').filter(x => x.id !== id));
   renderStaffTable();
   if (State.currentPage === 'profile') renderProfileHub();
   toast('Staff account deleted.');
@@ -1704,12 +1646,12 @@ function getFilteredSales(period) {
   const user = State.getUser();
   let sales = DB.get('sales');
   if (user.role === 'Cashier') {
-    sales = sales.filter(s => Number(s.user_id) === Number(user.id));
+    sales = sales.filter(s => s.user_id === user.id);
   }
   const now = new Date();
   return sales.filter(s => {
     const d = new Date(s.sale_date);
-    if (period === 'today') return String(s.sale_date || '').slice(0, 10) === now.toISOString().slice(0, 10);
+    if (period === 'today') return s.sale_date.slice(0, 10) === now.toISOString().slice(0, 10);
     if (period === '7days') return (now - d) <= 7 * 86400000;
     if (period === '30days') return (now - d) <= 30 * 86400000;
     return true;
@@ -1719,8 +1661,8 @@ function getFilteredSales(period) {
 function generateSalesReport() {
   const period = document.getElementById('report-period')?.value || '7days';
   const sales = getFilteredSales(period);
-  const saleIds = new Set(sales.map(s => Number(s.id)));
-  const items = DB.get('sale_items').filter(i => saleIds.has(Number(i.sale_id)));
+  const saleIds = new Set(sales.map(s => s.id));
+  const items = DB.get('sale_items').filter(i => saleIds.has(i.sale_id));
   const products = DB.get('products');
   const users = DB.get('users');
 
@@ -1735,9 +1677,10 @@ function generateSalesReport() {
     <div class="stat-card"><div class="stat-label">Avg Ticket</div><div class="stat-value">${money(avgTx)}</div></div>
   `;
 
+  // Category breakdown
   const catMap = {};
   items.forEach(i => {
-    const prod = products.find(p => Number(p.id) === Number(i.product_id));
+    const prod = products.find(p => p.id === i.product_id);
     const cat = prod?.category || 'Other';
     catMap[cat] = (catMap[cat] || 0) + Number(i.subtotal);
   });
@@ -1751,6 +1694,7 @@ function generateSalesReport() {
       </div>`).join('')
     : '<p style="color:var(--gray);font-size:0.85rem">No sales data for this period.</p>';
 
+  // Payment breakdown
   const payMap = {};
   sales.forEach(s => { payMap[s.payment_method] = (payMap[s.payment_method] || 0) + Number(s.total_amount); });
   const maxPay = Math.max(...Object.values(payMap), 1);
@@ -1764,9 +1708,9 @@ function generateSalesReport() {
     : '<p style="color:var(--gray);font-size:0.85rem">No transactions for this period.</p>';
 
   document.getElementById('report-sales-body').innerHTML = sales.slice().reverse().map(s => {
-    const u = users.find(x => Number(x.id) === Number(s.user_id));
-    const txItems = items.filter(i => Number(i.sale_id) === Number(s.id));
-    const count = txItems.reduce((a, b) => a + Number(b.quantity), 0);
+    const u = users.find(x => x.id === s.user_id);
+    const txItems = items.filter(i => i.sale_id === s.id);
+    const count = txItems.reduce((a, b) => a + b.quantity, 0);
     return `<tr>
       <td><strong>${esc(s.receipt_no)}</strong></td>
       <td>${formatDate(s.sale_date)}</td>
@@ -1780,8 +1724,8 @@ function generateSalesReport() {
 }
 
 function reprintReceipt(saleId) {
-  const sale = DB.get('sales').find(s => Number(s.id) === Number(saleId));
-  const items = DB.get('sale_items').filter(i => Number(i.sale_id) === Number(saleId));
+  const sale = DB.get('sales').find(s => s.id === saleId);
+  const items = DB.get('sale_items').filter(i => i.sale_id === saleId);
   if (sale) showReceiptModal(sale, items);
 }
 
@@ -1791,7 +1735,7 @@ function exportSalesCSV() {
   const users = DB.get('users');
   const rows = [['Receipt No', 'Date', 'Cashier', 'Payment Method', 'Total Amount']];
   sales.forEach(s => {
-    const u = users.find(x => Number(x.id) === Number(s.user_id))?.full_name || 'Cashier';
+    const u = users.find(x => x.id === s.user_id)?.full_name || 'Cashier';
     rows.push([s.receipt_no, s.sale_date, u, s.payment_method, Number(s.total_amount).toFixed(2)]);
   });
   const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
@@ -1831,7 +1775,7 @@ function loadProfile() {
   }
 }
 
-async function saveProfile() {
+function saveProfile() {
   const full_name = document.getElementById('edit-full-name').value.trim();
   const email = document.getElementById('edit-email').value.trim();
   const phone = document.getElementById('edit-phone').value.trim();
@@ -1843,11 +1787,11 @@ async function saveProfile() {
   if (np && np !== cp) { toast('New passwords do not match.', 'error'); return; }
 
   const users = DB.get('users');
-  const idx = users.findIndex(u => Number(u.id) === Number(State.currentUserId));
+  const idx = users.findIndex(u => u.id === State.currentUserId);
   if (idx !== -1) {
     users[idx] = { ...users[idx], full_name, email, phone, avatar_url };
     if (np) users[idx].password_hash = np;
-    await DB.set('users', users);
+    DB.set('users', users);
   }
   buildSidebar();
   loadProfile();
@@ -1889,7 +1833,7 @@ function renderProfileHub() {
       <td><span class="badge ${u.status === 'active' ? 'badge-success' : 'badge-gray'}">${esc(u.status)}</span></td>
       <td>
         <button class="btn btn-sm btn-outline" onclick="editStaff(${u.id})">Edit</button>
-        ${Number(u.id) !== Number(State.currentUserId) ? (u.status === 'active'
+        ${u.id !== State.currentUserId ? (u.status === 'active'
           ? `<button class="btn btn-sm btn-warning" onclick="toggleStaffStatus(${u.id}, 'inactive')">Deactivate</button>`
           : `<button class="btn btn-sm btn-success" onclick="toggleStaffStatus(${u.id}, 'active')">Restore</button>`) +
           ` <button class="btn btn-sm btn-danger" onclick="permanentDeleteStaff(${u.id})">Delete</button>` : ''}
@@ -1898,7 +1842,7 @@ function renderProfileHub() {
   } else if (State.profileTab === 'products') {
     addBtn.textContent = '+ Add Product';
     thead.innerHTML = '<tr><th>Product</th><th>Category</th><th>Price</th><th>Status</th><th>Actions</th></tr>';
-    const rows = DB.get('products').filter(p => !q || p.product_name.toLowerCase().includes(q) || String(p.barcode || '').toLowerCase().includes(q));
+    const rows = DB.get('products').filter(p => !q || p.product_name.toLowerCase().includes(q) || p.barcode.toLowerCase().includes(q));
     tbody.innerHTML = rows.map(p => `<tr>
       <td>
         <div class="prod-cell">
@@ -1937,41 +1881,12 @@ function renderProfileHub() {
   }
 }
 
-// ========= HELPERS & REALTIME INIT =========
+// ========= HELPERS & INIT =========
 function formatDate(str) {
   if (!str) return '—';
   return new Date(str).toLocaleString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
-
 function formatDateShort(str) {
   if (!str) return '—';
   return new Date(str).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' });
 }
-
-function refreshActiveViewOnRemoteChange() {
-  if (!State.currentUserId || !State.getUser()) return;
-  updateBadges();
-  if (State.currentPage === 'pos') {
-    filterPOSProducts();
-    renderCart();
-  } else {
-    pageLoaders[State.currentPage]?.();
-  }
-}
-
-document.addEventListener('DOMContentLoaded', async () => {
-  await DB.syncFromSupabase();
-  DB.subscribeRealtime(() => {
-    refreshActiveViewOnRemoteChange();
-  });
-
-  const savedUid = sessionStorage.getItem('retailpro_session_uid');
-  if (savedUid) {
-    State.currentUserId = Number(savedUid);
-    if (State.getUser()) {
-      showApp();
-      return;
-    }
-  }
-  showLogin();
-});

@@ -1,37 +1,25 @@
-# RetailPro — Sales & Inventory Management System with ROP Forecasting
+# RetailPro
 
-A centralized web-based Sales, Point of Sale (POS), and Inventory Management System with Reorder Point (`ROP = (d × L) + SS`) forecasting, role-based UIs, and an Admin Approval workflow.
+Open index.html directly for a local sample store, or select **Try the local demo** on the hosted site. Demo changes stay in one browser. Use sample information only. Sign out before switching roles.
 
-## Project Structure
+| Portal | Local demo username | Local demo password |
+|---|---|---|
+| Admin | admin | admin123 |
+| Staff | staff1 | staff123 |
+| Staff (cashier) | cashier1 | cash123 |
+| Supplier | supplier1 | supply123 |
 
-- `index.html` — Single-page application shell (Login, Role-based Workspaces, Modals)
-- `css/style.css` — Responsive design system, role accents, and `@media print` receipt styles
-- `js/data-service.js` — Database-ready async repository layer (`localStorage` mock mode + Supabase adapter config)
-- `js/app.js` — Application state, role permissions, POS, ROP engine, Admin Approval queue, SVG charts, and CRUD
-- `supabase/schema.sql` — PostgreSQL schema & RLS setup for Supabase
-- `vercel.json` — Static deployment configuration for Vercel
+Customers browse active items and availability without signing in. Administrators create supplier accounts through Staff → Add Staff Member → Supplier and choose an active company. Supplier accounts see linked products and stock levels.
 
-## Roles & Access
+## Inventory
 
-| Role | Demo Credentials | Workspace & Permissions |
-|------|------------------|-------------------------|
-| **Administrator** | `admin` / `admin123` | Full Owner Dashboard, Profile Dashboard (with embedded Staff/Products/Suppliers tabs), Pending Approvals review, Reports, POS, Inventory |
-| **Cashier** | `cashier1` / `cash123` | POS-first Terminal UI, personal shift sales summary, receipt printing |
-| **Staff** (Inventory) | `staff1` / `staff123` | Stock & ROP Operations workspace; catalog/supplier/stock changes route to **Pending Approvals** for Admin review |
+Web / POS units are available to sell. Manage boxes receives unopened boxes, transfers full boxes to sellable stock, or packs sellable units into boxes. A product keeps its pack size until the last box is opened. Staff movements require approval. Low-stock alerts use sellable units. Supplier restock suggestions consider both balances.
 
-## Connecting to Supabase & Deploying to Vercel
+## Live setup
 
-1. **GitHub**: Push this folder to your GitHub repository.
-2. **Supabase**:
-   - Create a new Supabase project and run `supabase/schema.sql` in the SQL Editor.
-   - Update `SUPABASE_CONFIG` in `js/data-service.js` with your Project URL and Anon Key, and set `useSupabase: true`.
-3. **Vercel**:
-   - Import the GitHub repository in Vercel (Framework Preset: **Other** / Static, Root Directory: `RetailSystem` if nested).
-   - Deploy — `vercel.json` handles headers and clean URLs automatically.
+1. Review the target database and back it up. Run supabase/schema.sql as the project owner. This script expects the RetailPro tables or an empty dedicated database with pgcrypto in extensions. It revokes direct client table access and uses a single retail RPC. It hashes legacy plaintext passwords. Rotate publicly known demo credentials before enabling real use.
+2. On an empty project, provision the first active Administrator in public.users through the SQL editor with a unique username, full_name, email and a bcrypt password_hash generated with extensions.crypt and extensions.gen_salt('bf',10). Do not commit credentials. Create suppliers, accounts and products from the dashboard.
+3. Set the project URL and publishable key in js/data-service.js. Never embed a service-role key. Deploy the repository root as a static site on Vercel. Verify the customer catalog and all roles against the live project.
+4. Sessions last up to eight hours and are held in memory by the browser. Reloading requires a new login. Internal views poll every 20 seconds when idle. Concurrent changes can require a fresh sign-in before retrying. Check receipts after network interruptions.
 
-## Project Team (BSIS 3-D — ISPMGT 313)
-
-- **John Reiner L. Barcelona** — Project Manager
-- **Janna P. Pa-Iman** — Systems Analyst
-- **Charies Tagnia** — Programmer
-- **Instructor**: Prof. Charwin M. Padilla
+This is a small-store prototype. Add login rate limiting and review access policies, account recovery and regional data requirements before handling real customer or financial data.
