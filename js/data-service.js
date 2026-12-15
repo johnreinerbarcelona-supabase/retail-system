@@ -1,6 +1,6 @@
 const SUPABASE_CONFIG = {
-  url: 'https://wbdskxaullxypwnoeuec.supabase.co',
-  anonKey: 'sb_publishable_f8PGjNu2E-Ekwc7lTN3FcA_Z1XNfYuj',
+  url: 'https://ejcjnsgszltdedazrlan.supabase.co',
+  anonKey: 'sb_publishable_rL9iNeNaY-EUo3TK7E6RjQ_kInSikwx',
   useSupabase: true
 };
 
