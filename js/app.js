@@ -20,8 +20,8 @@ const State = {
 };
 
 const ROLE_PERMISSIONS = {
-  Administrator: ['dashboard', 'pos', 'inventory', 'products', 'suppliers', 'staff', 'pending', 'reports', 'about', 'profile'],
-  Cashier: ['pos', 'reports', 'about', 'profile'],
+  Administrator: ['dashboard', 'pos', 'online-orders', 'inventory', 'products', 'suppliers', 'staff', 'pending', 'reports', 'about', 'profile'],
+  Cashier: ['pos', 'online-orders', 'reports', 'about', 'profile'],
   Staff: ['inventory', 'products', 'suppliers', 'pending', 'about', 'profile']
 };
 
@@ -34,6 +34,7 @@ const ROLE_HOME = {
 const NAV_ICONS = {
   dashboard: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>',
   pos: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>',
+  'online-orders': '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
   inventory: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>',
   products: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>',
   suppliers: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>',
@@ -240,6 +241,7 @@ function buildSidebar() {
 
   const pendingCount = DB.get('approval_requests').filter(r => r.status === 'pending').length;
   const alertCount = ROP.getAlerts().length;
+  const onlineOrderCount = DB.get('online_orders').filter(o => ['pending', 'preparing', 'ready'].includes(o.status)).length;
 
   const sections = [
     {
@@ -247,6 +249,7 @@ function buildSidebar() {
       items: [
         { page: 'dashboard', label: 'Owner Dashboard' },
         { page: 'pos', label: user.role === 'Cashier' ? 'POS Terminal' : 'Point of Sale' },
+        { page: 'online-orders', label: 'Online Orders', badge: () => onlineOrderCount || null, badgeClass: 'warn' },
         { page: 'inventory', label: 'Inventory & ROP', badge: () => alertCount || null, badgeClass: '' }
       ]
     },
@@ -317,6 +320,7 @@ function updateBadges() {
 const pageLoaders = {
   dashboard: loadDashboard,
   pos: loadPOS,
+  'online-orders': loadOnlineOrders,
   inventory: loadInventory,
   products: loadProducts,
   suppliers: loadSuppliers,
@@ -345,6 +349,7 @@ function showPage(pageId) {
   const titles = {
     dashboard: 'Owner Dashboard',
     pos: 'Point of Sale Terminal',
+    'online-orders': 'Direct Online Orders',
     inventory: 'Inventory & ROP Operations',
     products: 'Product Catalog',
     suppliers: 'Supplier Directory',
@@ -365,6 +370,7 @@ function loadDashboard() {
   const products = DB.get('products').filter(p => p.status === 'active');
   const alerts = ROP.getAlerts();
   const pending = DB.get('approval_requests').filter(r => r.status === 'pending');
+  const activeOnline = DB.get('online_orders').filter(o => ['pending', 'preparing', 'ready'].includes(o.status));
 
   const todayStr = new Date().toISOString().slice(0, 10);
   const todaySales = sales.filter(s => s.sale_date.slice(0, 10) === todayStr);
@@ -375,7 +381,7 @@ function loadDashboard() {
     <div class="stat-card"><div class="stat-label">Today's Revenue</div><div class="stat-value">${money(todayRev)}</div><div class="stat-sub">${todaySales.length} transactions today</div></div>
     <div class="stat-card"><div class="stat-label">Total Revenue</div><div class="stat-value">${money(totalRev)}</div><div class="stat-sub">${sales.length} total sales</div></div>
     <div class="stat-card"><div class="stat-label">Active Products</div><div class="stat-value">${products.length}</div><div class="stat-sub">${alerts.length} at or below ROP</div></div>
-    <div class="stat-card"><div class="stat-label">Pending Approvals</div><div class="stat-value">${pending.length}</div><div class="stat-sub">Staff requests awaiting review</div></div>
+    <div class="stat-card"><div class="stat-label">Online Orders</div><div class="stat-value">${activeOnline.length}</div><div class="stat-sub">Active orders · ${pending.length} approvals</div></div>
   `;
 
   renderDashboardChart(sales);
@@ -408,7 +414,7 @@ function loadDashboard() {
   document.getElementById('dashboard-recent-sales').innerHTML = sales.slice().reverse().slice(0, 5).map(s => {
     const u = users.find(x => x.id === s.user_id);
     return `<tr>
-      <td><strong>${esc(s.receipt_no)}</strong></td>
+      <td><strong>${esc(s.receipt_no)}</strong> ${s.order_source === 'Online' ? '<span class="badge badge-info">Online</span>' : ''}</td>
       <td>${esc(u?.full_name || 'Cashier')}</td>
       <td>${esc(s.payment_method)}</td>
       <td><strong>${money(s.total_amount)}</strong></td>
@@ -839,6 +845,8 @@ function showReceiptModal(sale, items) {
       <div class="receipt-line"></div>
       <div class="receipt-row"><span>Receipt No:</span><strong>${esc(sale.receipt_no)}</strong></div>
       <div class="receipt-row"><span>Date:</span><span>${formatDate(sale.sale_date)}</span></div>
+      ${sale.order_source === 'Online' ? `<div class="receipt-row"><span>Channel:</span><span>Online Order</span></div>` : ''}
+      ${sale.customer_name ? `<div class="receipt-row"><span>Customer:</span><span>${esc(sale.customer_name)}</span></div>` : ''}
       <div class="receipt-row"><span>Cashier:</span><span>${esc(cashier)}</span></div>
       <div class="receipt-row"><span>Method:</span><span>${esc(sale.payment_method)}</span></div>
       <div class="receipt-line"></div>
@@ -1726,7 +1734,7 @@ function generateSalesReport() {
     const txItems = items.filter(i => i.sale_id === s.id);
     const count = txItems.reduce((a, b) => a + b.quantity, 0);
     return `<tr>
-      <td><strong>${esc(s.receipt_no)}</strong></td>
+      <td><strong>${esc(s.receipt_no)}</strong> ${s.order_source === 'Online' ? '<span class="badge badge-info">Online</span>' : ''}</td>
       <td>${formatDate(s.sale_date)}</td>
       <td>${esc(u?.full_name || 'Cashier')}</td>
       <td>${esc(s.payment_method)}</td>
@@ -1892,6 +1900,218 @@ function renderProfileHub() {
         <button class="btn btn-sm btn-danger" onclick="permanentDeleteSupplier(${s.id})">Delete</button>
       </td>
     </tr>`).join('');
+  }
+}
+
+// ========= ONLINE ORDERS (ADMIN & CASHIER) =========
+function loadOnlineOrders() {
+  renderOnlineOrdersTable();
+}
+
+function getOnlineStatusBadge(status) {
+  const map = { pending: 'badge-warning', preparing: 'badge-info', ready: 'badge-info', completed: 'badge-success', cancelled: 'badge-danger' };
+  return `<span class="badge ${map[status] || 'badge-gray'}">${esc((status || 'pending').toUpperCase())}</span>`;
+}
+
+function renderOnlineOrdersTable() {
+  const search = (document.getElementById('online-orders-search')?.value || '').trim().toLowerCase();
+  const statusFilter = document.getElementById('online-orders-status-filter')?.value || 'active';
+  const orders = DB.get('online_orders').slice().sort((a, b) => b.id - a.id);
+
+  const pend = orders.filter(o => o.status === 'pending').length;
+  const prep = orders.filter(o => o.status === 'preparing').length;
+  const ready = orders.filter(o => o.status === 'ready').length;
+  const compRev = orders.filter(o => o.status === 'completed').reduce((a, b) => a + Number(b.total_amount || 0), 0);
+
+  document.getElementById('online-orders-stats').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Pending Orders</div><div class="stat-value">${pend}</div></div>
+    <div class="stat-card"><div class="stat-label">Preparing</div><div class="stat-value">${prep}</div></div>
+    <div class="stat-card"><div class="stat-label">Ready for Release</div><div class="stat-value">${ready}</div></div>
+    <div class="stat-card"><div class="stat-label">Completed Online Sales</div><div class="stat-value">${money(compRev)}</div></div>
+  `;
+
+  const filtered = orders.filter(o => {
+    const matchQ = !search ||
+      (o.order_no || '').toLowerCase().includes(search) ||
+      (o.customer_name || '').toLowerCase().includes(search) ||
+      (o.customer_phone || '').toLowerCase().includes(search);
+    const matchS = statusFilter === 'all'
+      || (statusFilter === 'active' ? ['pending', 'preparing', 'ready'].includes(o.status) : o.status === statusFilter);
+    return matchQ && matchS;
+  });
+
+  document.getElementById('online-orders-table-body').innerHTML = filtered.length
+    ? filtered.map(o => {
+      const items = Array.isArray(o.items) ? o.items : [];
+      const unitCount = items.reduce((a, i) => a + Number(i.quantity || 0), 0);
+      const preview = items.slice(0, 2).map(i => `${i.quantity}x ${i.product_name}`).join(', ') + (items.length > 2 ? ` +${items.length - 2} more` : '');
+      const actions = [];
+      actions.push(`<button class="btn btn-sm btn-outline" onclick="openOnlineOrderModal(${o.id})">Details</button>`);
+      if (o.status === 'pending') {
+        actions.push(`<button class="btn btn-sm btn-primary" onclick="processOnlineOrder(${o.id}, 'preparing')">Prepare</button>`);
+      } else if (o.status === 'preparing') {
+        actions.push(`<button class="btn btn-sm btn-primary" onclick="processOnlineOrder(${o.id}, 'ready')">Mark Ready</button>`);
+      } else if (o.status === 'ready') {
+        actions.push(`<button class="btn btn-sm btn-success" onclick="processOnlineOrder(${o.id}, 'completed')">Complete &amp; Receipt</button>`);
+      } else if (o.status === 'completed' && o.sale_id) {
+        actions.push(`<button class="btn btn-sm btn-outline" onclick="reprintReceipt(${o.sale_id})">Receipt</button>`);
+      }
+      return `<tr>
+        <td><strong>${esc(o.order_no)}</strong><br><span style="font-size:0.75rem;color:var(--gray)">${formatDateShort(o.created_at)}</span></td>
+        <td><strong>${esc(o.customer_name)}</strong><br><span style="font-size:0.75rem;color:var(--gray)">${esc(o.customer_phone)}</span></td>
+        <td><span class="badge badge-info">${esc(o.fulfillment_type)}</span>${o.delivery_address ? `<br><span style="font-size:0.75rem;color:var(--gray)">${esc(o.delivery_address)}</span>` : ''}</td>
+        <td><strong>${unitCount} units</strong><br><span style="font-size:0.75rem;color:var(--gray)">${esc(preview)}</span></td>
+        <td>${esc(o.payment_method)}</td>
+        <td><strong>${money(o.total_amount)}</strong></td>
+        <td>${getOnlineStatusBadge(o.status)}</td>
+        <td><div style="display:flex;gap:6px;flex-wrap:wrap">${actions.join('')}</div></td>
+      </tr>`;
+    }).join('')
+    : '<tr><td colspan="8" style="text-align:center;color:var(--gray);padding:24px">No online orders match this filter.</td></tr>';
+}
+
+function openOnlineOrderModal(orderId) {
+  const o = DB.get('online_orders').find(x => x.id === orderId);
+  if (!o) return;
+  document.getElementById('modal-online-order-title').textContent = `Order ${o.order_no}`;
+  const items = Array.isArray(o.items) ? o.items : [];
+  document.getElementById('online-order-details').innerHTML = `
+    <div class="review-details-box" style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <strong>${esc(o.customer_name)}</strong>
+        ${getOnlineStatusBadge(o.status)}
+      </div>
+      <div>Phone: <strong>${esc(o.customer_phone)}</strong></div>
+      <div>Fulfillment: <strong>${esc(o.fulfillment_type)}</strong>${o.delivery_address ? ` — ${esc(o.delivery_address)}` : ''}</div>
+      <div>Payment: <strong>${esc(o.payment_method)}</strong></div>
+      <div>Placed: ${formatDate(o.created_at)}</div>
+      ${o.notes ? `<div>Notes: <em>${esc(o.notes)}</em></div>` : ''}
+    </div>
+    <table class="table">
+      <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Subtotal</th></tr></thead>
+      <tbody>
+        ${items.map(i => `<tr>
+          <td>${esc(i.product_name)}</td>
+          <td>${i.quantity}</td>
+          <td>${money(i.unit_price)}</td>
+          <td><strong>${money(i.subtotal)}</strong></td>
+        </tr>`).join('')}
+      </tbody>
+    </table>
+    <div style="text-align:right;font-size:1.05rem;font-weight:800;margin-top:10px;color:var(--primary)">
+      Total: ${money(o.total_amount)}
+    </div>
+  `;
+
+  const btns = [`<button class="btn btn-outline" onclick="closeModal('modal-online-order')">Close</button>`];
+  if (!['completed', 'cancelled'].includes(o.status)) {
+    btns.push(`<button class="btn btn-danger" onclick="processOnlineOrder(${o.id}, 'cancelled')">Cancel &amp; Restock</button>`);
+    if (o.status === 'pending') {
+      btns.push(`<button class="btn btn-primary" onclick="processOnlineOrder(${o.id}, 'preparing')">Start Preparing</button>`);
+    }
+    if (o.status !== 'ready') {
+      btns.push(`<button class="btn btn-primary" onclick="processOnlineOrder(${o.id}, 'ready')">Mark Ready</button>`);
+    }
+    btns.push(`<button class="btn btn-success" onclick="processOnlineOrder(${o.id}, 'completed')">Complete &amp; Receipt</button>`);
+  } else if (o.status === 'completed' && o.sale_id) {
+    btns.push(`<button class="btn btn-primary" onclick="closeModal('modal-online-order');reprintReceipt(${o.sale_id})">Print Receipt</button>`);
+  }
+  document.getElementById('online-order-actions').innerHTML = btns.join('');
+  openModal('modal-online-order');
+}
+
+async function processOnlineOrder(orderId, nextStatus) {
+  if (!['Administrator', 'Cashier'].includes(State.getUser()?.role)) return;
+  if (nextStatus === 'cancelled' && !window.confirm('Cancel this online order and restore items back to inventory?')) return;
+
+  let completedSale = null;
+  let completedItems = [];
+  try {
+    if (demo) {
+      const orders = DB.get('online_orders');
+      const idx = orders.findIndex(o => o.id === orderId);
+      if (idx === -1) return;
+      const o = orders[idx];
+      if (['completed', 'cancelled'].includes(o.status)) {
+        toast('Order is already finalized.', 'warning');
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const actor = State.getUser();
+      if (nextStatus === 'cancelled') {
+        const inventory = DB.get('inventory');
+        (o.items || []).forEach(item => {
+          const inv = inventory.find(i => i.product_id === item.product_id);
+          if (inv) {
+            inv.quantity_in_stock += Number(item.quantity || 0);
+            inv.last_updated = nowIso;
+          }
+        });
+        DB.set('inventory', inventory);
+      } else if (nextStatus === 'completed') {
+        const saleId = DB.nextId('sales');
+        completedSale = {
+          id: saleId,
+          receipt_no: 'RCP-' + o.order_no,
+          user_id: actor.id,
+          total_amount: Number(o.total_amount),
+          amount_tendered: Number(o.total_amount),
+          change_amount: 0,
+          payment_method: o.payment_method,
+          order_source: 'Online',
+          customer_name: o.customer_name,
+          sale_date: nowIso
+        };
+        const sales = DB.get('sales');
+        sales.push(completedSale);
+        DB.set('sales', sales);
+
+        const saleItems = DB.get('sale_items');
+        let nextItemId = DB.nextId('sale_items');
+        completedItems = (o.items || []).map((item, k) => {
+          const row = {
+            id: nextItemId + k,
+            sale_id: saleId,
+            product_id: item.product_id,
+            product_name: item.product_name,
+            quantity: Number(item.quantity),
+            unit_price: Number(item.unit_price),
+            subtotal: Number(item.subtotal)
+          };
+          saleItems.push(row);
+          return row;
+        });
+        DB.set('sale_items', saleItems);
+        o.sale_id = saleId;
+      }
+      o.status = nextStatus;
+      o.processed_by = actor.id;
+      o.updated_at = nowIso;
+      DB.set('online_orders', orders);
+      logAudit(`ONLINE_ORDER_${nextStatus.toUpperCase()}`, 'online_order', orderId, `Updated ${o.order_no} to ${nextStatus}`);
+      if (!await DB.flush()) return;
+    } else {
+      DB.install(await rpc({
+        token: DB.token,
+        version: DB.version,
+        process_online_order: { id: orderId, status: nextStatus }
+      }));
+      if (nextStatus === 'completed') {
+        const updatedOrder = DB.get('online_orders').find(o => o.id === orderId);
+        if (updatedOrder?.sale_id) {
+          completedSale = DB.get('sales').find(s => s.id === updatedOrder.sale_id);
+          completedItems = DB.get('sale_items').filter(i => i.sale_id === updatedOrder.sale_id);
+        }
+      }
+    }
+    closeModal('modal-online-order');
+    updateBadges();
+    if (State.currentPage === 'online-orders') renderOnlineOrdersTable();
+    if (State.currentPage === 'dashboard') loadDashboard();
+    if (completedSale) showReceiptModal(completedSale, completedItems);
+    toast(`Online order updated to ${nextStatus}.`, nextStatus === 'cancelled' ? 'warning' : 'success');
+  } catch (err) {
+    toast(err.message || 'Could not update online order.', 'error');
   }
 }
 

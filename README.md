@@ -8,8 +8,9 @@ Open index.html directly for a local sample store, or select **Try the local dem
 | Staff | staff1 | staff123 |
 | Staff (cashier) | cashier1 | cash123 |
 | Supplier | supplier1 | supply123 |
+| Customer | customer1 | cust123 |
 
-Customers browse active items and availability without signing in. Administrators create supplier accounts through Staff → Add Staff Member → Supplier and choose an active company. Supplier accounts see linked products and stock levels.
+Customers can browse active items, add products to their cart, and place direct **Online Orders** (Pickup or Delivery) as a guest or by signing in to track their order status. Administrators and Cashiers manage incoming orders under **Online Orders**. Administrators create supplier accounts through Staff → Add Staff Member → Supplier and choose an active company. Supplier accounts see linked products and stock levels.
 
 ## Inventory
 

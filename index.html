@@ -134,6 +134,7 @@
             </div>
             <div class="banner-actions">
               <button class="btn btn-sm btn-warning" onclick="showPage('pending')">Review Approvals</button>
+              <button class="btn btn-sm btn-outline-light" onclick="showPage('online-orders')">Online Orders</button>
               <button class="btn btn-sm btn-outline-light" onclick="showPage('profile')">Owner Profile Hub</button>
               <button class="btn btn-sm btn-outline-light" onclick="openAddProduct()">+ New Product</button>
             </div>
@@ -295,6 +296,47 @@
                   <button type="button" class="calc-key" onclick="calcInput('0')" style="grid-column: span 2">0</button>
                   <button type="button" class="calc-key" onclick="calcInput('.')">.</button>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ############ ONLINE ORDERS PAGE (Admin & Cashier) ############ -->
+        <div class="page page-hidden" id="page-online-orders">
+          <div class="stats-grid" id="online-orders-stats"></div>
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">Direct Online Orders</div>
+              <div class="header-actions">
+                <input type="text" id="online-orders-search" class="form-control sm" placeholder="Search order #, name, phone..." oninput="renderOnlineOrdersTable()" />
+                <select id="online-orders-status-filter" class="form-control sm" onchange="renderOnlineOrdersTable()">
+                  <option value="active">Active (Pending / Preparing / Ready)</option>
+                  <option value="pending">Pending Only</option>
+                  <option value="preparing">Preparing</option>
+                  <option value="ready">Ready for Pickup / Delivery</option>
+                  <option value="completed">Completed</option>
+                  <option value="cancelled">Cancelled</option>
+                  <option value="all">All Orders</option>
+                </select>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-wrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Order #</th>
+                      <th>Customer</th>
+                      <th>Type &amp; Address</th>
+                      <th>Items</th>
+                      <th>Payment</th>
+                      <th>Total</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="online-orders-table-body"></tbody>
+                </table>
               </div>
             </div>
           </div>
@@ -940,6 +982,7 @@
               <option value="Cashier">Cashier</option>
               <option value="Staff">Staff (Inventory)</option>
               <option value="Administrator">Administrator</option>
+              <option value="Customer">Customer</option>
             </select>
           </div>
         </div>
@@ -979,6 +1022,18 @@
         <button class="btn btn-danger" onclick="processReview('rejected')">Reject</button>
         <button class="btn btn-success" onclick="processReview('approved')">Approve &amp; Apply</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Online Order Details Modal -->
+  <div id="modal-online-order" class="modal-overlay d-none">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-online-order-title">Online Order Details</h3>
+        <button class="modal-close" onclick="closeModal('modal-online-order')">&times;</button>
+      </div>
+      <div class="modal-body" id="online-order-details"></div>
+      <div class="modal-footer" id="online-order-actions"></div>
     </div>
   </div>
 

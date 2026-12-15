@@ -200,8 +200,53 @@ const SEED_DATA = {
       details: 'Initialized RetailPro catalog and ROP thresholds',
       created_at: '2026-08-17T08:00:00Z'
     }
+  ],
+  online_orders: [
+    {
+      id: 1,
+      order_no: 'ONL-261215-0001',
+      customer_id: 5,
+      customer_name: 'Juan Dela Cruz',
+      customer_phone: '0917-555-0199',
+      fulfillment_type: 'Pickup',
+      delivery_address: '',
+      payment_method: 'GCash',
+      notes: 'Will pick up around 3:00 PM',
+      items: [
+        { product_id: 1, product_name: 'Lucky Me! Pancit Canton Original', unit_price: 15, quantity: 6, subtotal: 90 },
+        { product_id: 2, product_name: 'Coca-Cola Mismo 295ml', unit_price: 20, quantity: 4, subtotal: 80 }
+      ],
+      total_amount: 170,
+      status: 'pending',
+      sale_id: null,
+      processed_by: null,
+      created_at: new Date(Date.now() - 2400000).toISOString(),
+      updated_at: new Date(Date.now() - 2400000).toISOString()
+    },
+    {
+      id: 2,
+      order_no: 'ONL-261215-0002',
+      customer_id: 5,
+      customer_name: 'Juan Dela Cruz',
+      customer_phone: '0917-555-0199',
+      fulfillment_type: 'Delivery',
+      delivery_address: '42 Mabini St., Sampaloc, Manila',
+      payment_method: 'Cash',
+      notes: 'Call upon arrival at gate',
+      items: [
+        { product_id: 6, product_name: 'Century Tuna Flakes in Oil 155g', unit_price: 38, quantity: 3, subtotal: 114 },
+        { product_id: 7, product_name: 'Nature Spring Purified Water 500ml', unit_price: 15, quantity: 6, subtotal: 90 }
+      ],
+      total_amount: 204,
+      status: 'ready',
+      sale_id: null,
+      processed_by: 2,
+      created_at: new Date(Date.now() - 5400000).toISOString(),
+      updated_at: new Date(Date.now() - 1800000).toISOString()
+    }
   ]
 };
 
 
-SEED_DATA.users.push({id:4,role:'Supplier',supplier_id:1,username:'supplier1',password_hash:'supply123',status:'active',full_name:'Demo Supplier'});
+SEED_DATA.users.push({id:4,role:'Supplier',supplier_id:1,username:'supplier1',password_hash:'supply123',status:'active',full_name:'Demo Supplier',email:'supplier1@retailpro.ph',phone:'02-8555-1234',created_at:'2026-08-20T08:00:00Z'});
+SEED_DATA.users.push({id:5,role:'Customer',username:'customer1',password_hash:'cust123',status:'active',full_name:'Juan Dela Cruz',email:'customer@retailpro.ph',phone:'0917-555-0199',created_at:'2026-08-21T08:00:00Z'});
