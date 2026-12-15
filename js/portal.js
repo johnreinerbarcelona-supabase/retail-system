@@ -52,21 +52,80 @@ async function handleLogin(e){
 }
 function showCatalog(rows,supplier){
   const company=rows.suppliers?.find(s=>s.id===supplier);
-  catalogRows=rows.products.filter(p=>p.status==='active' && (portal==='Customer'||p.supplier_id===supplier)).map(p=>({...p,...rows.inventory.find(i=>i.product_id===p.id)}));
+  catalogRows=rows.products.filter(p=>p.status==='active' && (portal==='Customer'||p.supplier_id===supplier)).map(p=>({...p,...rows.inventory.find(i=>i.product_id===p.id),sku:p.id}));
   byId('login-screen').classList.add('d-none');
   byId('catalog').hidden=false;
   byId('catalog').innerHTML=`<button class="back" onclick="home()">← ${supplier?'Sign out':'All portals'}</button>
     <h1>${supplier?esc(company?.supplier_name||'Supplier catalog'):'Store catalog'}</h1>
-    <input type="search" class="form-control" placeholder="Search by product or category" aria-label="Search catalog" oninput="filterCatalog(this.value)">
-    <section id="results"></section>`;
-  filterCatalog('');
+    ${supplier?'<p id="supplyCount"></p><p>Offer units for low-stock products. An administrator confirms receipt before stock changes.</p>':''}
+    <div class="catalog-tools"><input id="findItem" type="search" class="form-control" placeholder="Search products or categories" aria-label="Search catalog" oninput="filterCatalog()">
+    <select class="form-control" id="catalogFilter" aria-label="Filter availability" onchange="filterCatalog()">
+    <option value="">All products</option>${supplier?'<option value="low">Low stock</option><option value="pending">Awaiting receipt</option>':'<option value="available">In stock</option>'}</select></div>
+    <div role="status" id="offerResult"></div><section id="results"></section>
+    <dialog id="offerDialog"><form onsubmit="submitOffer(event)">
+    <button type="button" class="back" onclick="byId('offerDialog').close()">← Catalog</button>
+    <h2 id="offerName"></h2><p id="offerStock"></p>
+    <label>Units to supply<input class="form-control" required type="number" id="offerQty" min="1" max="100000" step="1"></label>
+    <label>Delivery reference or ETA (optional)<input class="form-control" id="offerNote" maxlength="180"></label>
+    <p id="offerError" role="alert"></p><button class="btn btn-primary" id="sendOffer">Submit supply offer</button>
+    </form></dialog>`;
+  filterCatalog();
 }
-function filterCatalog(term){
-  byId('results').innerHTML=catalogRows.filter(p=>(p.product_name+' '+p.category).toLowerCase().includes(term.toLowerCase())).map(p=>
-    `<article><small>${esc(p.category)}</small><h3>${esc(p.product_name)}</h3>
-    ${portal==='Customer'?money(p.unit_price)+' · '+(p.quantity_in_stock>0?'In stock':'Sold out'):
-    `${p.quantity_in_stock||0} sellable · ${reserve(p)} in backup<br>${p.quantity_in_stock+reserve(p)<=p.reorder_point?'Restock needed':'Stock sufficient'}`}</article>`).join('')||'No matching products.';
+const low=p=>p.quantity_in_stock<=p.reorder_point;
+function offers(p){
+  return (DB.rows.approval_requests||[]).filter(r=>r.payload?.product_id===p.sku && (r.requested_by_role==='Supplier'||!demo)).sort((a,b)=>b.id-a.id);
 }
+function filterCatalog(){
+  const term=byId('findItem').value.toLowerCase().trim(),filter=byId('catalogFilter').value;
+  const supplier=portal==='Supplier';
+  if(supplier)byId('supplyCount').textContent=`${catalogRows.filter(low).length} low-stock alerts · ${catalogRows.filter(p=>offers(p).some(r=>r.status==='pending')).length} awaiting receipt`;
+  const visible=catalogRows.filter(p=>(p.product_name+' '+p.category).toLowerCase().includes(term)&&
+    (!filter||filter==='available'&&p.quantity_in_stock>0||filter==='low'&&low(p)||filter==='pending'&&offers(p).some(r=>r.status==='pending')));
+  if(supplier)visible.sort((a,b)=>Number(low(b))-Number(low(a))||a.quantity_in_stock-b.quantity_in_stock);
+  byId('results').innerHTML=visible.map(p=>{
+    const history=supplier?offers(p):[];
+    const pending=history.some(r=>r.status==='pending');
+    return `<article>${p.image_url?`<img loading="lazy" class="pos-prod-img" src="${esc(p.image_url)}" alt="${esc(p.product_name)}">`:''}
+    <small>${esc(p.category)}</small><h3>${esc(p.product_name)}</h3>
+    ${!supplier?money(p.unit_price)+' · '+(p.quantity_in_stock>0?'In stock':'Sold out'):
+    `<span class="badge ${low(p)?'badge-warning':'badge-success'}">${low(p)?p.quantity_in_stock?'Low stock':'Out of stock':'Healthy'}</span>
+    <p>${p.quantity_in_stock} sellable · ${reserve(p)} backup<br>Reorder point · ${p.reorder_point} units</p>
+    ${pending?'<strong>Awaiting receipt</strong>':low(p)?`<button class="btn btn-primary" onclick="openOffer(${p.sku})">Offer supply</button>`:''}
+    ${history.length?`<details><summary>Delivery history (${history.length})</summary>${history.map(r=>`<p>#${r.id} · ${formatDateShort(r.created_at)} · ${r.payload.add_qty} units · ${esc(({approved:'Received',pending:'Pending',rejected:'Rejected'})[r.status])}<br>${esc(r.payload.note||'')} ${esc(r.review_note||'')}</p>`).join('')}</details>`:''}`}</article>`
+  }).join('')||'No matching products.';
+}
+let selectedOffer;
+function openOffer(id){
+  const p=selectedOffer=catalogRows.find(x=>x.sku===id);
+  if(!p||!low(p))return;
+  const qty=Math.max(1,p.reorder_point+Math.max(1,Math.ceil(Number(p.avg_daily_demand)))-p.quantity_in_stock-reserve(p));
+  byId('offerName').textContent=p.product_name;
+  byId('offerStock').textContent=reserve(p)+p.quantity_in_stock>p.reorder_point?'Backup stock can cover this alert. Check with the store before sending more.':`Suggested delivery · ${qty} units to cover the reorder point plus one day of demand, after backup.`;
+  byId('offerQty').value=reserve(p)+p.quantity_in_stock>p.reorder_point?'':qty;
+  byId('offerNote').value=byId('offerError').textContent='';
+  byId('offerDialog').showModal();
+}
+async function submitOffer(e){
+  e.preventDefault();
+  const p=selectedOffer,qty=Number(byId('offerQty').value),note=byId('offerNote').value.trim();
+  if(!Number.isInteger(qty)||qty<1||qty>100000||byId('sendOffer').disabled)return;
+  byId('sendOffer').disabled=true;
+  try{
+    if(demo){
+      DB.rows=demoRows();
+      const inv=DB.rows.inventory.find(i=>i.product_id===p.sku);
+      if(!inv||!low(inv)||offers(p).some(r=>r.status==='pending'))throw Error('Stock or delivery status changed. Refresh the catalog.');
+      submitApprovalRequest('inventory','stock_in',inv.id,`Delivery · ${p.product_name} × ${qty} units`,
+        {product_id:p.sku,inv_id:inv.id,supplier_id:p.supplier_id,add_qty:qty,note});
+      if(!await DB.flush())return;
+    }else DB.install(await rpc({token:DB.token,offer:{product_id:p.sku,qty,note}}));
+    byId('offerDialog').close();
+    filterCatalog();
+    byId('offerResult').textContent=`Submitted ${qty} units of ${p.product_name}. Awaiting receipt.`;
+  }catch(err){byId('offerError').textContent=err.message}
+  finally{byId('sendOffer').disabled=false}
+}
+
 function company(id){
   byId('company').hidden=byId('staff-role').value!=='Supplier';
   const current=DB.get('users').find(x=>x.id===id)?.supplier_id;
@@ -129,7 +188,7 @@ if(demo){
 // Keep active internal views fresh without replacing a form or an in-progress sale.
 let polling=false;
 setInterval(async()=>{
-  if(polling||document.hidden||!DB.token||portal==='Supplier'||DB.busy)return;
+  if(polling||document.hidden||!DB.token||DB.busy)return;
   const version=DB.version;
   polling=true;
   try{
@@ -138,8 +197,45 @@ setInterval(async()=>{
       document.querySelector('dialog[open],.modal-overlay:not(.d-none)')||State.currentPage==='profile')return;
     if(next.rows.users.find(u=>u.id===next.uid)?.role!==State.getUser()?.role)return home();
     DB.install(next);
+    if(portal==='Supplier'){
+      const term=byId('findItem').value,filter=byId('catalogFilter').value;
+      showCatalog(DB.rows,State.getUser().supplier_id);
+      byId('findItem').value=term;byId('catalogFilter').value=filter;filterCatalog();return;
+    }
     updateBadges();
     pageLoaders[State.currentPage]?.();
   }catch(e){if(e.message==='Sign in again.')home();else toast('Cannot refresh data. Check your connection.','warning')}
   finally{polling=false}
 },20000);
+
+async function pickPhoto(id){
+  if(!isAdmin())return;
+  const input=document.createElement('input');
+  input.type='file';
+  input.accept='image/png,image/jpeg,image/webp';
+  input.onchange=async()=>{
+    const file=input.files[0];
+    if(!file)return;
+    try{
+      if(file.size>12*1024*1024)throw Error('Choose a photo under 12 MB.');
+      const bitmap=await createImageBitmap(file);
+      const scale=Math.min(1,360/Math.max(bitmap.width,bitmap.height));
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      const ctx=canvas.getContext('2d');
+      ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      bitmap.close();
+      const rows=DB.get('products'),item=rows.find(p=>p.id===id);
+      if(!item||!isAdmin())return;
+      item.image_url=canvas.toDataURL('image/jpeg',0.82);
+      DB.set('products',rows);
+      logAudit('PRODUCT_PHOTO','product',id,'Updated POS photo for '+item.product_name);
+      if(!await DB.flush())return;
+      filterPOSProducts();
+      toast('Photo saved to POS and catalog.');
+    }catch(err){toast(err.message||'Unable to read photo.','error')}
+  };
+  input.click();
+}

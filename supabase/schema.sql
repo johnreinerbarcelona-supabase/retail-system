@@ -148,7 +148,7 @@ declare
 begin
  if request->>'catalog'='true' then
   return jsonb_build_object('products',(select coalesce(jsonb_agg(jsonb_build_object(
-   'id',p.id,'product_name',p.product_name,'category',p.category,'unit_price',p.unit_price,
+   'id',p.id,'product_name',p.product_name,'category',p.category,'image_url',p.image_url,'unit_price',p.unit_price,
    'status',p.status,'quantity_in_stock',case when i.quantity_in_stock>0 then 1 else 0 end)),'[]')
    from public.products p left join public.inventory i on i.product_id=p.id where p.status='active'),'inventory','[]'::jsonb);
  end if;
@@ -169,7 +169,32 @@ begin
  select revision into rev from public.retail_version where id=1 for update;
  if u.role='Supplier' then
   if not exists(select from public.suppliers where id=u.supplier_id and status='active') then raise exception 'Contact your administrator to link this account.'; end if;
-  return jsonb_build_object('uid',u.id,'token',sid,'rows',jsonb_build_object(
+  if request ? 'offer' then
+   select jsonb_build_object('product_id',p.id,'inv_id',i.id,'product_name',p.product_name,
+      'supplier_id',u.supplier_id,'add_qty',(request->'offer'->>'qty')::int,
+      'note',left(request->'offer'->>'note',180))
+    into r from public.products p join public.inventory i on i.product_id=p.id
+    where p.id=(request->'offer'->>'product_id')::bigint and p.supplier_id=u.supplier_id
+      and p.status='active' and i.quantity_in_stock<=i.reorder_point;
+   if r is null or coalesce((r->>'add_qty')::int,0) not between 1 and 100000 then
+    raise exception 'Choose an assigned low-stock product and 1–100000 whole units.';
+   end if;
+   if exists(select from public.approval_requests where requested_by_role='Supplier'
+     and status='pending' and target_id=(r->>'inv_id')::bigint and payload->>'supplier_id'=u.supplier_id::text)
+     then raise exception 'A delivery is already awaiting receipt.'; end if;
+   insert into public.approval_requests(id,requested_by,requested_by_name,requested_by_role,
+     entity_type,action_type,target_id,summary,payload)
+    select coalesce(max(id),0)+1,u.id,u.full_name,u.role,'inventory','stock_in',(r->>'inv_id')::bigint,
+     format('Delivery · %s × %s units',r->>'product_name',r->>'add_qty'),r
+     from public.approval_requests;
+   update public.retail_version set revision=revision+1 where id=1 returning revision into rev;
+  end if;
+  if request ? 'poll' and (request->>'poll')::bigint=rev then return '{}'; end if;
+  return jsonb_build_object('uid',u.id,'token',sid,'version',rev,'rows',jsonb_build_object(
+   'approval_requests',(select coalesce(jsonb_agg(jsonb_build_object(
+     'id',a.id,'status',a.status,'payload',a.payload,'review_note',a.review_note,'created_at',a.created_at)
+     order by a.id desc),'[]') from public.approval_requests a
+     where a.requested_by_role='Supplier' and a.payload->>'supplier_id'=u.supplier_id::text),
    'users',jsonb_build_array(to_jsonb(u)-'password_hash'),
    'suppliers',(select jsonb_agg(s) from public.suppliers s where id=u.supplier_id),
    'products',(select coalesce(jsonb_agg(to_jsonb(p)-'cost_price'),'[]') from public.products p where supplier_id=u.supplier_id and status='active'),

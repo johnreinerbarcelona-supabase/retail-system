@@ -22,3 +22,16 @@
 .demoLink{display:inline-block;margin-top:16px;color:#245cab}
 .demoFlag{position:fixed;bottom:0;left:0;background:#ffedbb;color:#604300;padding:3px 10px;font-size:11px;z-index:99}
 @media print{.demoFlag{display:none}}
+
+.catalog-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0}
+#catalog .catalog-tools input{margin:0;flex:1 1 220px}
+.catalog-tools select{max-width:215px}
+#supplyCount,#offerResult{color:#126957;font-weight:600;margin:12px 0}
+#results p,#results details,#offerDialog p,#offerDialog label{display:block;margin:12px 0;line-height:1.5}
+#results summary{cursor:pointer;color:#245cab}
+#offerDialog{margin:auto;border:0;border-radius:16px;width:min(420px,94vw);padding:24px;color:#163352}
+#offerDialog::backdrop{background:#0f223e99}
+#offerError{color:#ae2525}
+.pos-photo{cursor:pointer;font:inherit;font-size:12px;color:#245cab;background:#eef5ff;border:1px solid #cee0f7;padding:6px 10px;border-radius:7px;margin-bottom:6px}
+.pos-prod-img{object-fit:contain;background:white}
+#results .pos-prod-img{height:138px}

@@ -497,6 +497,7 @@ function filterPOSProducts() {
       const stock = inv ? inv.quantity_in_stock : 0;
       return `<div class="pos-item-card ${stock <= 0 ? 'out' : ''}" onclick="${stock > 0 ? `addToCart(${p.id})` : ''}">
         ${p.image_url ? `<img src="${esc(p.image_url)}" alt="${esc(p.product_name)}" class="pos-prod-img" />` : ''}
+        ${isAdmin()?`<button class="pos-photo" onclick="event.stopPropagation();pickPhoto(${p.id})">${p.image_url?'Replace':'Add'} photo</button>`:''}
         <div class="pos-cat-tag">${esc(p.category)}</div>
         <div class="pos-item-name">${esc(p.product_name)}</div>
         <div class="pos-item-foot">
@@ -941,10 +942,16 @@ function openReviewModal(reqId) {
     <div style="margin-top:8px"><strong>Payload Details:</strong></div>
     <pre style="white-space:pre-wrap;font-size:0.78rem;background:#fff;padding:8px;border-radius:6px;border:1px solid var(--border);margin-top:4px">${esc(JSON.stringify(req.payload, null, 2))}</pre>
   `;
+  const receiving=req.requested_by_role==='Supplier';
+  document.querySelector('#modal-review .btn-success').textContent=receiving?'Confirm receipt & add stock':'Approve & apply';
+  if(receiving){
+    const inv=DB.get('inventory').find(i=>i.id===req.target_id);
+    byId('review-details').innerHTML=`<h3>${esc(req.summary)}</h3><p>From ${esc(req.requested_by_name)}</p><p>Delivery reference or ETA · ${esc(req.payload.note||'None')}</p><p>Sellable stock · ${inv?.quantity_in_stock??0} → ${(inv?.quantity_in_stock||0)+req.payload.add_qty}</p><strong>Confirm only after counting the delivered units.</strong>`;
+  }
   openModal('modal-review');
 }
 
-function processReview(decision) {
+async function processReview(decision) {
   if (!isAdmin()) return;
   const reqId = Number(document.getElementById('review-req-id').value);
   const note = document.getElementById('review-note').value.trim();
@@ -953,6 +960,12 @@ function processReview(decision) {
   if (!req || req.status !== 'pending') return;
 
   if (decision === 'approved') {
+    if(req.requested_by_role==='Supplier'){
+      const p=req.payload,prod=DB.get('products').find(x=>x.id===p.product_id);
+      const inv=DB.get('inventory').find(i=>i.id===p.inv_id && i.product_id===p.product_id);
+      if(!inv||prod?.status!=='active'||prod.supplier_id!==p.supplier_id||!Number.isSafeInteger(p.add_qty)||p.add_qty<1)
+        return toast('Product or supplier changed. Reject this delivery and request a new offer.','error');
+    }
     if (req.payload?.movement && req.entity_type === "inventory") { if (!moveBoxes(req.payload)) return; } else applyApprovedRequest(req);
   }
 
@@ -965,6 +978,7 @@ function processReview(decision) {
   DB.set('approval_requests', reqs);
 
   logAudit(`REQUEST_${decision.toUpperCase()}`, req.entity_type, req.target_id, req.summary);
+  if(!await DB.flush())return;
   closeModal('modal-review');
   updateBadges();
   if (State.currentPage === 'pending') renderPendingTable();

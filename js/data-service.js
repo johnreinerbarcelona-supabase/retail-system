@@ -45,9 +45,9 @@ const DB = {
       else {
         const changes=[];
         for(const t of Object.keys(this.rows)){
+          if(t==='inventory' && State.getUser()?.role!=='Administrator')continue;
           const before=new Map(this.original[t].map(r=>[r.id,r]));
           for(const row of this.rows[t]){
-            if(t==='inventory' && State.getUser()?.role!=='Administrator')continue;
             if(JSON.stringify(row)!==JSON.stringify(before.get(row.id)))
               changes.push({t,row});
             before.delete(row.id);
