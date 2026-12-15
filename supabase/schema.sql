@@ -148,12 +148,18 @@ create table if not exists public.retail_sessions(
 create table if not exists public.retail_version(id int primary key, revision bigint not null);
 insert into public.retail_version values(1,0) on conflict do nothing;
 do $$
-declare t text;
+declare t text; mx bigint;
 begin
  foreach t in array array['users','products','suppliers','inventory','sales','sale_items','approval_requests','audit_logs','online_orders','retail_sessions','retail_version'] loop
   execute format('alter table public.%I enable row level security',t);
   execute format('drop policy if exists "allow_all_%s" on public.%I',t,t);
   execute format('revoke all on public.%I from public,anon,authenticated',t);
+ end loop;
+ foreach t in array array['users','products','suppliers','inventory','sales','sale_items','approval_requests','audit_logs','online_orders'] loop
+  execute format('select coalesce(max(id),0) from public.%I',t) into mx;
+  if mx>0 then
+   execute format('select setval(pg_get_serial_sequence(%L,%L),$1,true)','public.'||t,'id') using mx;
+  end if;
  end loop;
 end $$;
 
@@ -169,6 +175,7 @@ declare
  ord_row public.online_orders%rowtype; ord_items jsonb:='[]'; ord_total numeric(12,2):=0;
  item_obj jsonb; prod_row public.products%rowtype; inv_row public.inventory%rowtype;
  qty_req int; line_sub numeric(12,2); next_st text; reg jsonb;
+ next_id bigint; next_item_id bigint; cust_id bigint;
 begin
  if request->>'catalog'='true' then
   return jsonb_build_object('products',(select coalesce(jsonb_agg(jsonb_build_object(
@@ -186,6 +193,7 @@ begin
    where o.order_no in (select value from jsonb_array_elements_text(coalesce(request->'guest_orders','[]'::jsonb)))));
  end if;
  if request ? 'register_customer' then
+  select revision into rev from public.retail_version where id=1 for update;
   reg:=request->'register_customer';
   if length(trim(coalesce(reg->>'full_name','')))<2 or length(trim(coalesce(reg->>'username','')))<3 or length(trim(coalesce(reg->>'email','')))<5 then
    raise exception 'Full name, username (min 3 chars), and valid email are required.';
@@ -196,13 +204,14 @@ begin
   if exists(select from public.users where lower(username)=lower(trim(reg->>'username')) or lower(email)=lower(trim(reg->>'email'))) then
    raise exception 'Username or email is already registered.';
   end if;
-  insert into public.users(username,password_hash,full_name,email,phone,role,status)
-   values(trim(reg->>'username'),extensions.crypt(reg->>'password',extensions.gen_salt('bf',10)),
+  select coalesce(max(id),0)+1 into next_id from public.users;
+  insert into public.users(id,username,password_hash,full_name,email,phone,role,status)
+   values(next_id,trim(reg->>'username'),extensions.crypt(reg->>'password',extensions.gen_salt('bf',10)),
     left(trim(reg->>'full_name'),120),trim(reg->>'email'),nullif(left(trim(coalesce(reg->>'phone','')),40),''),'Customer','active')
    returning * into u;
   delete from public.retail_sessions where expires<now();
   insert into public.retail_sessions(uid) values(u.id) returning token into sid;
-  select revision into rev from public.retail_version where id=1;
+  update public.retail_version set revision=revision+1 where id=1 returning revision into rev;
   return jsonb_build_object('uid',u.id,'token',sid,'version',rev,'rows',jsonb_build_object(
    'users',jsonb_build_array(to_jsonb(u)-'password_hash'),
    'products',(select coalesce(jsonb_agg(jsonb_build_object(
@@ -213,11 +222,13 @@ begin
    'online_orders','[]'::jsonb));
  end if;
  if request ? 'online_order' then
+  cust_id:=null;
   if nullif(request->>'token','') is not null then
    sid:=(request->>'token')::uuid;
    select a.* into u from public.users a join public.retail_sessions s on s.uid=a.id
     where s.token=sid and s.expires>now() and a.status='active';
    if u.id is null then raise exception 'Sign in again.'; end if;
+   cust_id:=u.id;
   end if;
   select revision into rev from public.retail_version where id=1 for update;
   r:=request->'online_order';
@@ -252,17 +263,18 @@ begin
     'product_id',prod_row.id,'product_name',prod_row.product_name,'unit_price',prod_row.unit_price,
     'quantity',qty_req,'subtotal',line_sub));
   end loop;
-  insert into public.online_orders(order_no,customer_id,customer_name,customer_phone,fulfillment_type,
+  select coalesce(max(id),0)+1 into next_id from public.online_orders;
+  insert into public.online_orders(id,order_no,customer_id,customer_name,customer_phone,fulfillment_type,
    delivery_address,payment_method,notes,items,total_amount,status)
-   values('TMP-'||gen_random_uuid()::text,u.id,left(trim(r->>'customer_name'),120),left(trim(r->>'customer_phone'),40),
+   values(next_id,'ONL-'||to_char(now(),'YYMMDD')||'-'||lpad(next_id::text,4,'0'),cust_id,
+    left(trim(r->>'customer_name'),120),left(trim(r->>'customer_phone'),40),
     r->>'fulfillment_type',nullif(left(trim(coalesce(r->>'delivery_address','')),300),''),
     r->>'payment_method',nullif(left(trim(coalesce(r->>'notes','')),300),''),ord_items,ord_total,'pending')
    returning * into ord_row;
-  update public.online_orders set order_no='ONL-'||to_char(now(),'YYMMDD')||'-'||lpad(ord_row.id::text,4,'0')
-   where id=ord_row.id returning * into ord_row;
-  insert into public.audit_logs(actor_id,actor_name,action,entity_type,entity_id,details)
-   values(u.id,ord_row.customer_name,'ONLINE_ORDER_PLACED','online_order',ord_row.id::text,
-    format('Placed %s (%s, PHP %s)',ord_row.order_no,ord_row.fulfillment_type,ord_row.total_amount));
+  insert into public.audit_logs(id,actor_id,actor_name,action,entity_type,entity_id,details)
+   select coalesce(max(id),0)+1,cust_id,ord_row.customer_name,'ONLINE_ORDER_PLACED','online_order',ord_row.id::text,
+    format('Placed %s (%s, PHP %s)',ord_row.order_no,ord_row.fulfillment_type,ord_row.total_amount)
+    from public.audit_logs;
   update public.retail_version set revision=revision+1 where id=1 returning revision into rev;
   return jsonb_build_object('order',to_jsonb(ord_row),'version',rev,'products',(select coalesce(jsonb_agg(jsonb_build_object(
    'id',p.id,'product_name',p.product_name,'category',p.category,'image_url',p.image_url,'unit_price',p.unit_price,
@@ -344,20 +356,22 @@ begin
      where product_id=(item_obj->>'product_id')::bigint;
    end loop;
   elsif next_st='completed' then
-   insert into public.sales(receipt_no,user_id,total_amount,amount_tendered,change_amount,payment_method,order_source,customer_name,sale_date)
-    values('RCP-'||ord_row.order_no,u.id,ord_row.total_amount,ord_row.total_amount,0,ord_row.payment_method,'Online',ord_row.customer_name,now())
-    returning id into sale;
+   select coalesce(max(id),0)+1 into sale from public.sales;
+   insert into public.sales(id,receipt_no,user_id,total_amount,amount_tendered,change_amount,payment_method,order_source,customer_name,sale_date)
+    values(sale,'RCP-'||ord_row.order_no,u.id,ord_row.total_amount,ord_row.total_amount,0,ord_row.payment_method,'Online',ord_row.customer_name,now());
+   select coalesce(max(id),0) into next_item_id from public.sale_items;
    for item_obj in select value from jsonb_array_elements(ord_row.items) loop
-    insert into public.sale_items(sale_id,product_id,product_name,quantity,unit_price,subtotal)
-     values(sale,(item_obj->>'product_id')::bigint,item_obj->>'product_name',(item_obj->>'quantity')::int,
+    next_item_id:=next_item_id+1;
+    insert into public.sale_items(id,sale_id,product_id,product_name,quantity,unit_price,subtotal)
+     values(next_item_id,sale,(item_obj->>'product_id')::bigint,item_obj->>'product_name',(item_obj->>'quantity')::int,
       (item_obj->>'unit_price')::numeric,(item_obj->>'subtotal')::numeric);
    end loop;
   end if;
   update public.online_orders set status=next_st,processed_by=u.id,sale_id=coalesce(sale,sale_id),updated_at=now()
    where id=ord_row.id;
-  insert into public.audit_logs(actor_id,actor_name,action,entity_type,entity_id,details)
-   values(u.id,u.full_name,'ONLINE_ORDER_'||upper(next_st),'online_order',ord_row.id::text,
-    format('Updated %s to %s',ord_row.order_no,next_st));
+  insert into public.audit_logs(id,actor_id,actor_name,action,entity_type,entity_id,details)
+   select coalesce(max(id),0)+1,u.id,u.full_name,'ONLINE_ORDER_'||upper(next_st),'online_order',ord_row.id::text,
+    format('Updated %s to %s',ord_row.order_no,next_st) from public.audit_logs;
   update public.retail_version set revision=revision+1 where id=1 returning revision into rev;
  end if;
  if request ? 'changes' then
